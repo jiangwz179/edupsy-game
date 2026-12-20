@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { Chapter, Link } from "@/lib/bank";
 import Scholar, { SCHOLARS } from "./Scholar";
 import { Player, Others, ClickMarker } from "./Walker";
+import TeamIslands, { type TeamIslandData } from "./TeamIslands";
 import type { Avatar } from "@/lib/avatar";
 import type { Other } from "@/lib/presence";
 import { locate, type V2 } from "@/lib/world";
@@ -30,6 +31,8 @@ type Props = {
   onPickLink: (l: Link) => void;
   lowPower: boolean;
   walk?: WalkProps | null;
+  teams?: TeamIslandData[];
+  onPickTeam?: (team: number) => void;
 };
 
 const RX = 15.5;
@@ -431,7 +434,7 @@ function Water({ lowPower }: { lowPower: boolean }) {
   const ref = useRef<THREE.Mesh>(null);
   const seg = lowPower ? 24 : 56;
   const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(140, 140, seg, seg);
+    const g = new THREE.PlaneGeometry(320, 320, seg, seg);
     g.rotateX(-Math.PI / 2);
     return g;
   }, [seg]);
@@ -459,13 +462,15 @@ function Water({ lowPower }: { lowPower: boolean }) {
   );
 }
 
-function CameraRig({ selected, centers, far }: { selected: number | null; centers: Map<number, [number, number, number]>; far: boolean }) {
+function CameraRig({ selected, centers, far, wide }: { selected: number | null; centers: Map<number, [number, number, number]>; far: boolean; wide: boolean }) {
   const { camera, controls } = useThree() as unknown as {
     camera: THREE.PerspectiveCamera;
     controls: { target: THREE.Vector3; update: () => void } | null;
   };
   const anim = useRef(0);
-  const home = far ? new THREE.Vector3(0, 44, 40) : new THREE.Vector3(0, 26, 30);
+  const home = far
+    ? new THREE.Vector3(0, wide ? 66 : 44, wide ? 60 : 40)
+    : new THREE.Vector3(0, wide ? 40 : 26, wide ? 46 : 30);
   const goal = useRef({ pos: home.clone(), target: new THREE.Vector3(0, 0, 0) });
   useEffect(() => {
     if (selected !== null && centers.has(selected)) {
@@ -478,7 +483,7 @@ function CameraRig({ selected, centers, far }: { selected: number | null; center
       goal.current.pos.copy(home);
     }
     anim.current = 1.4;
-  }, [selected, centers, far]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selected, centers, far, wide]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrame((_, dt) => {
     if (anim.current <= 0 || !controls) return;
     anim.current -= dt;
@@ -490,7 +495,8 @@ function CameraRig({ selected, centers, far }: { selected: number | null; center
   return null;
 }
 
-export default function Islands({ islands, links, showLinks, selected, onSelect, onPickLink, lowPower, walk }: Props) {
+export default function Islands({ islands, links, showLinks, selected, onSelect, onPickLink, lowPower, walk, teams, onPickTeam }: Props) {
+  const wide = !!teams && teams.length > 0;
   const n = islands.length;
   const [goal, setGoal] = useState<{ p: V2; at: number; y: number } | null>(null);
   const onGround = walk
@@ -532,7 +538,7 @@ export default function Islands({ islands, links, showLinks, selected, onSelect,
       gl={{ antialias: !lowPower, alpha: true, powerPreference: lowPower ? "low-power" : "high-performance" }}
       onPointerMissed={() => onSelect(null)}
     >
-      <fog attach="fog" args={["#cdeaf0", 48, 120]} />
+      <fog attach="fog" args={["#cdeaf0", wide ? 70 : 48, wide ? 170 : 120]} />
       <hemisphereLight args={["#f4fbff", "#e8cfa0", 1.05]} />
       <ambientLight intensity={0.25} />
       <directionalLight
@@ -592,11 +598,12 @@ export default function Islands({ islands, links, showLinks, selected, onSelect,
         makeDefault
         enablePan={false}
         minDistance={8}
-        maxDistance={60}
+        maxDistance={wide ? 90 : 60}
         maxPolarAngle={Math.PI / 2.25}
         enableDamping
       />
-      {!walk && <CameraRig selected={selected} centers={centers} far={lowPower} />}
+      {!walk && <CameraRig selected={selected} centers={centers} far={lowPower} wide={wide} />}
+      {wide && <TeamIslands teams={teams!} onPick={(t) => onPickTeam?.(t)} />}
       {walk && (
         <>
           <Player

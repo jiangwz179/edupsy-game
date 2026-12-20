@@ -7,6 +7,7 @@ const NAV = [
   { href: "/", label: "群島大廳" },
   { href: "/study", label: "自學道場" },
   { href: "/class", label: "課堂同步戰" },
+  { href: "/village", label: "村莊攻防" },
   { href: "/teacher", label: "老師" },
 ];
 

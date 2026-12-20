@@ -10,6 +10,8 @@ import { useAvatar, DEFAULT_AVATAR, type Avatar } from "@/lib/avatar";
 import { useWorld } from "@/lib/presence";
 import { islandCenter, type V2 } from "@/lib/world";
 import AvatarPicker from "@/components/AvatarPicker";
+import { useMyClass, useVillageState } from "@/lib/village";
+import { useRouter } from "next/navigation";
 
 const Islands = dynamic(() => import("@/components/Islands"), {
   ssr: false,
@@ -33,6 +35,24 @@ export default function Lobby() {
   const [walking, setWalking] = useState(false);
   const [picking, setPicking] = useState(false);
   const pos = useRef<V2>({ x: 0, z: 0 });
+  const router = useRouter();
+  const { cls: myClass } = useMyClass(session?.user.id);
+  const { state: vstate } = useVillageState(myClass?.id || null);
+  const teamIslands = useMemo(
+    () =>
+      (vstate?.villages || [])
+        .filter((v) => v.members > 0)
+        .map((v) => ({
+          team: v.team,
+          hp: v.hp,
+          max_hp: v.max_hp,
+          levels: v.levels,
+          points: v.points,
+          mine: v.team === vstate?.my_team,
+          shielded: !!v.shield_until && new Date(v.shield_until).getTime() > Date.now(),
+        })),
+    [vstate]
+  );
   const myName = profile?.display_name || "我";
   const others = useWorld(walking && session ? { id: session.user.id, name: myName } : null, walking ? avatar : null, pos);
 
@@ -151,6 +171,8 @@ export default function Lobby() {
               setPanelOpen(true);
             }}
             lowPower={lowPower}
+            teams={teamIslands}
+            onPickTeam={(t) => router.push(`/village?team=${t}`)}
             walk={
               walking && avatar
                 ? {

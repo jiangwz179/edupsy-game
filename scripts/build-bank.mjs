@@ -38,9 +38,9 @@ fs.writeFileSync(
 const keyed = questions.filter((q) => q.t === "s" || q.t === "m");
 const sql =
   "-- 自動產生（npm run bank）：課堂同步戰的答案鍵，只有伺服器函式讀得到\n" +
-  "insert into public.question_keys (qid, qtype, correct) values\n" +
-  keyed.map((q) => `  ('${q.id.replace(/'/g, "''")}', '${q.t}', '{${q.ans.join(",")}}')`).join(",\n") +
-  "\non conflict (qid) do update set qtype = excluded.qtype, correct = excluded.correct;\n";
+  "insert into public.question_keys (qid, qtype, correct, th) values\n" +
+  keyed.map((q) => `  ('${q.id.replace(/'/g, "''")}', '${q.t}', '{${q.ans.join(",")}}', '${q.th}')`).join(",\n") +
+  "\non conflict (qid) do update set qtype = excluded.qtype, correct = excluded.correct, th = excluded.th;\n";
 fs.mkdirSync(path.join(root, "supabase"), { recursive: true });
 fs.writeFileSync(path.join(root, "supabase", "seed_keys.sql"), sql);
 

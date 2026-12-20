@@ -6,6 +6,7 @@ import { useLatestRound, useCountdown, fetchStats, fetchBoard, TEAM_NAMES, TEAM_
 import QuestionView, { AnswerHeader } from "@/components/QuestionView";
 import Distribution from "@/components/Distribution";
 import SignInGate from "@/components/SignInGate";
+import { useVillageState } from "@/lib/village";
 
 type Cls = { id: string; name: string; code: string };
 
@@ -373,6 +374,8 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
           </div>
         </div>
 
+        <SiegeCard classId={cls.id} />
+
         <div className="card">
           <h2 style={{ fontSize: 22, marginBottom: 8 }}>小隊金幣榜</h2>
           {teams.length === 0 ? (
@@ -401,5 +404,47 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
         </div>
       </div>
     </main>
+  );
+}
+
+function SiegeCard({ classId }: { classId: string }) {
+  const { state, error, reload } = useVillageState(classId);
+  const [now, setNow] = useState(Date.now());
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  if (error) return <div className="card"><h2 style={{ fontSize: 22 }}>村莊攻防</h2><p className="mute">還沒啟用：請在 Supabase 執行 migrations_003_villages.sql。</p></div>;
+  if (!state) return null;
+  const left = state.siege_until ? Math.max(0, new Date(state.siege_until).getTime() - now) : 0;
+  const set = async (m: number) => {
+    setErr("");
+    const { error: e } = await supabase!.rpc("start_siege", { p_class: classId, p_minutes: m });
+    if (e) setErr(errText(e));
+    reload();
+  };
+  const ranking = state.villages.filter((v) => v.members > 0).sort((a, b) => b.points - a.points);
+  return (
+    <div className="card">
+      <h2 style={{ fontSize: 22, marginBottom: 6 }}>村莊攻防</h2>
+      {left > 0 ? (
+        <div className="siege" style={{ marginBottom: 10 }}>攻城戰進行中：剩 {Math.floor(left / 60000)} 分 {Math.floor((left % 60000) / 1000)} 秒（傷害 ×2、攻擊次數 +5）</div>
+      ) : (
+        <p className="mute" style={{ marginTop: 0 }}>平常學生隨時可以攻防。開攻城戰的時段內，傷害 ×2、每人攻擊次數 +5。</p>
+      )}
+      <div className="row">
+        {[10, 20, 30].map((m) => <button key={m} className="btn small" onClick={() => set(m)}>開 {m} 分鐘攻城戰</button>)}
+        {left > 0 && <button className="btn small ghost" onClick={() => set(0)}>結束攻城戰</button>}
+      </div>
+      {err && <p className="err">{err}</p>}
+      <h3 style={{ fontSize: 18, margin: "14px 0 6px" }}>本季排行</h3>
+      <ol style={{ margin: 0, paddingLeft: 22 }}>
+        {ranking.map((v) => (
+          <li key={v.team}>{TEAM_NAMES[v.team]}：{v.points} 分・血量 {v.hp}/{v.max_hp}・建築 {v.levels.reduce((a, b) => a + b, 0)} 級</li>
+        ))}
+        {ranking.length === 0 && <li className="mute">學生選好隊伍後就會出現。</li>}
+      </ol>
+    </div>
   );
 }

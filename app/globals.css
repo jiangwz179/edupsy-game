@@ -212,3 +212,33 @@ button.team:hover { border-color: var(--tc); }
 .team span { font-size: 14px; color: var(--mute); }
 .team span.warn { color: var(--bad); font-weight: 700; }
 .team small { font-size: 13px; color: var(--mute); line-height: 1.4; }
+
+/* ── 村莊攻防 ── */
+.siege { background: linear-gradient(90deg, #b8442c, #ef6f53); color: #fff; border-radius: 14px; padding: 10px 16px; font-weight: 700; margin-bottom: 14px; }
+.vgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .vgrid { grid-template-columns: minmax(0, 1fr); } }
+.vh { font-size: 22px; margin-bottom: 10px; }
+.vh small { display: block; font: 13px/1.5 var(--body); color: var(--mute); margin-top: 2px; }
+.vlist { display: grid; gap: 10px; }
+.vcard { background: #fff; border: 2px solid var(--line); border-left: 10px solid var(--tc); border-radius: 16px; padding: 12px 14px; }
+.vcard.mine { background: color-mix(in srgb, var(--tc) 10%, #fff); }
+.vcard.focus { outline: 3px solid var(--coral); outline-offset: 2px; }
+.hpbar { height: 12px; border-radius: 999px; background: #efe5d0; overflow: hidden; margin: 8px 0 4px; }
+.hpbar i { display: block; height: 100%; border-radius: 999px; transition: width .5s; }
+.tiers { display: inline-flex; gap: 3px; }
+.tiers i { width: 20px; height: 20px; border-radius: 6px; font-style: normal; font-size: 11px; display: grid; place-items: center; font-weight: 700; color: var(--ink); }
+.pyramid { display: grid; gap: 6px; }
+.tier { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; background: color-mix(in srgb, var(--tc) 22%, #fff); border-left: 6px solid var(--tc); border-radius: 12px; padding: 8px 12px; }
+.tier small { color: var(--mute); }
+.skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-top: 6px; }
+.skill { text-align: left; display: grid; gap: 2px; border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 8px 10px; }
+.skill small { font-size: 12.5px; color: var(--mute); line-height: 1.45; }
+.skill.on { border-color: var(--coral); background: #fff1ec; box-shadow: 0 0 0 2px var(--coral) inset; }
+.skill.locked { background: #f6f1e7; cursor: not-allowed; }
+.skill .prog a { color: var(--sea); font-weight: 700; }
+.log { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 14.5px; }
+.team-tag { display: grid; gap: 2px; justify-items: center; background: rgba(255,250,240,.95); border: 2px solid var(--tc); border-radius: 12px; padding: 4px 10px; font: 13px/1.3 var(--body); color: var(--ink); white-space: nowrap; box-shadow: 0 6px 14px -8px rgba(0,0,0,.45); }
+.team-tag.mine { background: var(--tc); color: #fff; }
+.team-tag small { font-size: 11px; opacity: .85; }
+.mini-hp { display: block; width: 90px; height: 6px; border-radius: 999px; background: #e8dcc6; overflow: hidden; }
+.mini-hp i { display: block; height: 100%; }
