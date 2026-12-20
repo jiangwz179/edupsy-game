@@ -91,6 +91,7 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
   const [board, setBoard] = useState<Member[]>([]);
   const [seconds, setSeconds] = useState(30);
   const [unit, setUnit] = useState("");
+  const [year, setYear] = useState("");
   const [podium, setPodium] = useState<{ user_id: string; coins: number }[]>([]);
   const [showLive, setShowLive] = useState(false);
   const [project, setProject] = useState(false);
@@ -159,7 +160,9 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
     if (error) setErr(errText(error));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const inUnit = (x: { sec?: number }) => !unit || x.sec === Number(unit);
+  const yearOf = (examId: string) => bank?.exams.find((e) => e.id === examId)?.year;
+  const inUnit = (x: { sec?: number; exam: string }) => (!unit || x.sec === Number(unit)) && (!year || yearOf(x.exam) === Number(year));
+  const years = bank ? [...new Set(bank.exams.map((e) => e.year))].sort((a, b) => b - a) : [];
   const openRandom = () => {
     const fresh = pool.filter((x) => !used.includes(x.id) && inUnit(x));
     const list = fresh.length ? fresh : pool.filter(inUnit);
@@ -290,6 +293,10 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
         <div className="card">
           <h2 style={{ fontSize: 22 }}>出題</h2>
           <div className="row" style={{ margin: "10px 0" }}>
+            <select className="input" style={{ width: "auto", flex: "1 1 130px" }} value={year} onChange={(e) => setYear(e.target.value)} aria-label="考古題年度">
+              <option value="">全部年度</option>
+              {years.map((y) => <option key={y} value={y}>{y} 年考古題</option>)}
+            </select>
             <select className="input" style={{ width: "auto", flex: "1 1 180px" }} value={unit} onChange={(e) => setUnit(e.target.value)} aria-label="單元">
               <option value="">全部單元</option>
               {bank.meta.units.map((u) => <option key={u.id} value={u.id}>{u.id}. {u.name}</option>)}
@@ -307,7 +314,7 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
               .map((x) => (
                 <div key={x.id} className="opt" style={{ gridTemplateColumns: "minmax(0,1fr) auto", cursor: "default", opacity: used.includes(x.id) ? 0.6 : 1 }}>
                   <span>
-                    <small className="mute">{bank.exams.find((e) => e.id === x.exam)?.subject}・{shortNo(x.no)}・<b>{x.topic}</b>{used.includes(x.id) ? "・出過" : ""}</small>
+                    <small className="mute">{yearOf(x.exam)} 年・{bank.exams.find((e) => e.id === x.exam)?.subject}・{shortNo(x.no)}・<b>{x.topic}</b>{used.includes(x.id) ? "・出過" : ""}</small>
                     <br />
                     {x.q.length > 70 ? x.q.slice(0, 70) + "…" : x.q}
                   </span>

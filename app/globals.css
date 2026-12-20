@@ -187,3 +187,20 @@ textarea.input { min-height: 120px; resize: vertical; }
 .name-tag { background: rgba(255,250,240,.95); border-radius: 10px; padding: 2px 9px; font: 14px/1.35 var(--body); color: var(--ink); white-space: nowrap; text-align: center; box-shadow: 0 4px 10px -6px rgba(0,0,0,.45); font-weight: 700; }
 .name-tag small { display: block; font-weight: 400; font-size: 11px; color: var(--mute); }
 .name-tag small:empty { display: none; }
+
+/* ── 角色選擇 ── */
+.modal-back { position: fixed; inset: 0; background: rgba(14, 58, 74, .55); z-index: 100; display: grid; place-items: center; padding: 12px; }
+.modal { position: relative; width: min(760px, 100%); max-height: calc(100dvh - 24px); overflow: auto; }
+.modal .close { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--sand); font-size: 20px; }
+.picker { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 18px; }
+@media (max-width: 640px) { .picker { grid-template-columns: minmax(0, 1fr); } .picker .preview { height: 220px; } }
+.picker .preview { position: relative; height: 320px; border-radius: 16px; background: radial-gradient(circle at 50% 70%, #d9f0ee, #bfe4ec); overflow: hidden; }
+.opts-grid { display: grid; gap: 10px; }
+.opts-grid fieldset { border: 0; padding: 0; margin: 0; }
+.opts-grid legend { font-size: 14px; color: var(--mute); margin-bottom: 6px; }
+.small-pill { min-height: 38px; padding: 0 12px; font-size: 14px; box-shadow: none; border: 1.5px solid var(--line); }
+.swatch { width: 36px; height: 36px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1.5px var(--line); }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); }
+.walk-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 40; background: rgba(14,58,74,.85); color: var(--foam); border-radius: 999px; padding: 6px 14px; font-size: 14px; white-space: nowrap; }
+.other-tag { background: rgba(255,250,240,.9); border-radius: 8px; padding: 1px 7px; font: 12px/1.4 var(--body); color: var(--ink); white-space: nowrap; }
+.other-tag.me { background: var(--coral); color: #fff; font-weight: 700; }

@@ -18,6 +18,7 @@ function Study() {
   const [ch, setCh] = useState(params.get("ch") || "");
   const [th, setTh] = useState(params.get("th") || "");
   const [type, setType] = useState<"" | "mc" | "a">("");
+  const [year, setYear] = useState("");
   const [mode, setMode] = useState<Mode>("all");
   const [shuffle, setShuffle] = useState(false);
   const [idx, setIdx] = useState(0);
@@ -33,7 +34,7 @@ function Study() {
     setChosen([]);
     setRevealed(false);
     setDraft("");
-  }, [ch, th, type, mode, shuffle, seed]);
+  }, [ch, th, type, mode, shuffle, seed, year]);
 
   const list: Question[] = useMemo(() => {
     if (!bank) return [];
@@ -41,7 +42,8 @@ function Study() {
       (q) =>
         (!ch || q.ch === Number(ch)) &&
         (!th || q.th === th) &&
-        (!type || (type === "a" ? q.t === "a" : q.t !== "a"))
+        (!type || (type === "a" ? q.t === "a" : q.t !== "a")) &&
+        (!year || bank.exams.find((e) => e.id === q.exam)?.year === Number(year))
     );
     if (mode === "wrong") qs = qs.filter((q) => (map[q.id]?.wrong || 0) > 0 && !map[q.id]?.last);
     if (mode === "new") qs = qs.filter((q) => !map[q.id]);
@@ -57,7 +59,7 @@ function Study() {
     return qs;
     // map 只在換模式時重算，避免答完一題清單就變動
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bank, ch, th, type, mode, shuffle, seed]);
+  }, [bank, ch, th, type, mode, shuffle, seed, year]);
 
   if (!bank) return <main className="wrap"><p>題庫載入中…</p></main>;
 
@@ -115,6 +117,10 @@ function Study() {
 
       <div className="card" style={{ padding: 14, marginBottom: 16 }}>
         <div className="row">
+          <select className="input" style={{ width: "auto", flex: "1 1 130px" }} value={year} onChange={(e) => setYear(e.target.value)} aria-label="考古題年度">
+            <option value="">全部年度</option>
+            {[...new Set(bank.exams.map((e) => e.year))].sort((a, b) => b - a).map((y) => <option key={y} value={y}>{y} 年考古題</option>)}
+          </select>
           <select className="input" style={{ width: "auto", flex: "1 1 160px" }} value={ch} onChange={(e) => setFilter("ch", e.target.value)} aria-label="章節">
             <option value="">全部章節</option>
             {chapters.map((c) => (

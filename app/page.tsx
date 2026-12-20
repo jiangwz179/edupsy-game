@@ -1,11 +1,15 @@
 "use client";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useBank, type Link as TheoryLink } from "@/lib/bank";
 import { useProgress, masteryOf } from "@/lib/progress";
-import { useSession } from "@/lib/supabase";
+import { useSession, useProfile, signInWithGoogle, supabase } from "@/lib/supabase";
 import type { IslandData } from "@/components/Islands";
+import { useAvatar, DEFAULT_AVATAR, type Avatar } from "@/lib/avatar";
+import { useWorld } from "@/lib/presence";
+import { islandCenter, type V2 } from "@/lib/world";
+import AvatarPicker from "@/components/AvatarPicker";
 
 const Islands = dynamic(() => import("@/components/Islands"), {
   ssr: false,
@@ -24,6 +28,48 @@ export default function Lobby() {
   const [found, setFound] = useState<string | null>(null);
   const [lowPower, setLowPower] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
+  const profile = useProfile(session?.user.id);
+  const { avatar, save: saveAvatar } = useAvatar(session?.user.id);
+  const [walking, setWalking] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const pos = useRef<V2>({ x: 0, z: 0 });
+  const myName = profile?.display_name || "我";
+  const others = useWorld(walking && session ? { id: session.user.id, name: myName } : null, walking ? avatar : null, pos);
+
+  // 角色的起點：上次的位置，沒有就站在第 1 座島
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("edpsy-pos") || "null");
+      if (saved && typeof saved.x === "number") {
+        pos.current = saved;
+        return;
+      }
+    } catch {
+      /* ignore */
+    }
+    const [x, , z] = islandCenter(0, 8);
+    pos.current = { x, z: z + 1.6 };
+  }, []);
+  useEffect(() => {
+    if (!walking) return;
+    const t = window.setInterval(() => localStorage.setItem("edpsy-pos", JSON.stringify(pos.current)), 3000);
+    return () => window.clearInterval(t);
+  }, [walking]);
+
+  const startWalk = () => {
+    if (!avatar) setPicking(true);
+    else {
+      setWalking(true);
+      setTouring(false);
+    }
+  };
+  useEffect(() => {
+    if (session && avatar !== undefined && new URLSearchParams(window.location.search).get("walk") === "1") {
+      window.history.replaceState(null, "", "/");
+      if (avatar) setWalking(true);
+      else setPicking(true);
+    }
+  }, [session, avatar]);
 
   useEffect(() => {
     setLowPower(window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 760);
@@ -105,9 +151,45 @@ export default function Lobby() {
               setPanelOpen(true);
             }}
             lowPower={lowPower}
+            walk={
+              walking && avatar
+                ? {
+                    avatar,
+                    name: myName,
+                    others,
+                    pos,
+                    onIsland: (id: number) => {
+                      setSelected(id);
+                      setPickedLink(null);
+                    },
+                  }
+                : null
+            }
           />
         )}
       </div>
+      {walking && (
+        <div className="walk-hint">
+          {lowPower ? "點島上任一處走過去" : "點地面走過去・WASD／方向鍵移動・拖曳轉視角"}
+          {others.length > 0 && `・島上還有 ${others.length} 位同學`}
+          {supabase && !session && (
+            <button className="link-chip" style={{ marginLeft: 8, color: "var(--ink)" }} onClick={() => signInWithGoogle("/?walk=1")}>登入讓同學看到你</button>
+          )}
+        </div>
+      )}
+      {picking && (
+        <AvatarPicker
+          initial={avatar || DEFAULT_AVATAR}
+          name={myName}
+          onClose={() => setPicking(false)}
+          onSave={async (a: Avatar) => {
+            await saveAvatar(a);
+            setPicking(false);
+            setWalking(true);
+            setTouring(false);
+          }}
+        />
+      )}
 
       <div className="tools">
         <form className="search" onSubmit={search} role="search">
@@ -122,10 +204,16 @@ export default function Lobby() {
         <button className="pill" aria-pressed={showLinks} onClick={() => setShowLinks((v) => !v)}>
           協作線
         </button>
-        <button className="pill" aria-pressed={touring} onClick={() => setTouring((v) => !v)}>
+        <button className="pill" aria-pressed={touring} onClick={() => { setWalking(false); setTouring((v) => !v); }}>
           {touring ? "停止巡島" : "巡島"}
         </button>
-        <button className="pill" onClick={() => select(null)}>全覽</button>
+        <button className="pill" onClick={() => { setWalking(false); select(null); }}>全覽</button>
+        <button className="pill" aria-pressed={walking} onClick={() => (walking ? setWalking(false) : startWalk())} style={walking ? undefined : { background: "var(--coral)", color: "#fff" }}>
+          {walking ? "結束散步" : "上島散步"}
+        </button>
+        {(walking || avatar) && (
+          <button className="pill" onClick={() => setPicking(true)}>我的角色</button>
+        )}
       </div>
 
       <div className="hint">拖曳旋轉・滾輪縮放・點島嶼看章節</div>

@@ -5,6 +5,18 @@ import { useMemo, useRef, useState, useEffect } from "react";
 import * as THREE from "three";
 import type { Chapter, Link } from "@/lib/bank";
 import Scholar, { SCHOLARS } from "./Scholar";
+import { Player, Others, ClickMarker } from "./Walker";
+import type { Avatar } from "@/lib/avatar";
+import type { Other } from "@/lib/presence";
+import { locate, type V2 } from "@/lib/world";
+
+export type WalkProps = {
+  avatar: Avatar;
+  name: string;
+  others: Other[];
+  pos: React.MutableRefObject<V2>;
+  onIsland: (chapterId: number) => void;
+};
 
 export type TheoryState = { id: string; name: string; count: number; mastery: number | null };
 export type IslandData = { chapter: Chapter; mastery: number | null; theories: TheoryState[] };
@@ -17,6 +29,7 @@ type Props = {
   onSelect: (id: number | null) => void;
   onPickLink: (l: Link) => void;
   lowPower: boolean;
+  walk?: WalkProps | null;
 };
 
 const RX = 15.5;
@@ -199,6 +212,7 @@ function Island({
   onSelect,
   lowPower,
   still,
+  onGround,
 }: {
   data: IslandData;
   index: number;
@@ -207,6 +221,7 @@ function Island({
   onSelect: (id: number) => void;
   lowPower: boolean;
   still: boolean;
+  onGround?: (p: THREE.Vector3) => void;
 }) {
   const ref = useRef<THREE.Group>(null);
   const [hover, setHover] = useState(false);
@@ -258,7 +273,7 @@ function Island({
 
   useFrame((_, dt) => {
     if (!ref.current) return;
-    const target = selected ? 0.35 : hover ? 0.15 : 0;
+    const target = onGround ? 0 : selected ? 0.35 : hover ? 0.15 : 0;
     ref.current.position.y += (target - ref.current.position.y) * Math.min(1, dt * 6);
   });
 
@@ -270,7 +285,8 @@ function Island({
       position={center}
       onClick={(e: ThreeEvent<MouseEvent>) => {
         e.stopPropagation();
-        onSelect(data.chapter.id);
+        if (onGround) onGround(e.point);
+        else onSelect(data.chapter.id);
       }}
       onPointerOver={(e) => {
         e.stopPropagation();
@@ -354,7 +370,7 @@ function Island({
 
 
 // 木拱橋：從一座島的岸邊連到下一座島
-function Bridge({ from, to, shadows }: { from: [number, number, number]; to: [number, number, number]; shadows: boolean }) {
+function Bridge({ from, to, shadows, onGround }: { from: [number, number, number]; to: [number, number, number]; shadows: boolean; onGround?: (p: THREE.Vector3) => void }) {
   const { planks, rails, len, rotY, mid } = useMemo(() => {
     const a = new THREE.Vector3(...from);
     const b = new THREE.Vector3(...to);
@@ -381,7 +397,11 @@ function Bridge({ from, to, shadows }: { from: [number, number, number]; to: [nu
     return { planks, rails, len, rotY: Math.atan2(-dir.z, dir.x), mid };
   }, [from, to]);
   return (
-    <group position={[mid.x, 0, mid.z]} rotation={[0, rotY, 0]}>
+    <group
+      position={[mid.x, 0, mid.z]}
+      rotation={[0, rotY, 0]}
+      onClick={onGround ? (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); onGround(e.point); } : undefined}
+    >
       {planks.map((p, i) => (
         <mesh key={i} position={[p.x, p.y, 0]} rotation={[0, 0, p.tilt]} castShadow={shadows} receiveShadow>
           <boxGeometry args={[len / planks.length * 0.88, 0.07, 0.86]} />
@@ -470,8 +490,14 @@ function CameraRig({ selected, centers, far }: { selected: number | null; center
   return null;
 }
 
-export default function Islands({ islands, links, showLinks, selected, onSelect, onPickLink, lowPower }: Props) {
+export default function Islands({ islands, links, showLinks, selected, onSelect, onPickLink, lowPower, walk }: Props) {
   const n = islands.length;
+  const [goal, setGoal] = useState<{ p: V2; at: number; y: number } | null>(null);
+  const onGround = walk
+    ? (pt: THREE.Vector3) => {
+        if (locate(n, pt.x, pt.z)) setGoal({ p: { x: pt.x, z: pt.z }, at: performance.now(), y: pt.y });
+      }
+    : undefined;
   const [still, setStill] = useState(false);
   useEffect(() => setStill(window.matchMedia("(prefers-reduced-motion: reduce)").matches), []);
   const centers = useMemo(() => {
@@ -526,10 +552,10 @@ export default function Islands({ islands, links, showLinks, selected, onSelect,
       {/* drei Html 會吃掉第一個建立的標籤，先放一個看不見的佔位 */}
       <Html position={[0, -50, 0]} style={{ display: "none" }}><span /></Html>
       {islands.map((d, i) => (
-        <Bridge key={`br${i}`} from={islandCenter(i, n)} to={islandCenter((i + 1) % n, n)} shadows={!lowPower} />
+        <Bridge key={`br${i}`} from={islandCenter(i, n)} to={islandCenter((i + 1) % n, n)} shadows={!lowPower} onGround={onGround} />
       ))}
       {islands.map((d, i) => (
-        <Island key={d.chapter.id} data={d} index={i} n={n} selected={selected === d.chapter.id} onSelect={onSelect} lowPower={lowPower} still={still} />
+        <Island key={d.chapter.id} data={d} index={i} n={n} selected={selected === d.chapter.id} onSelect={onSelect} lowPower={lowPower} still={still} onGround={onGround} />
       ))}
       {showLinks &&
         links.map((l, i) => {
@@ -570,7 +596,22 @@ export default function Islands({ islands, links, showLinks, selected, onSelect,
         maxPolarAngle={Math.PI / 2.25}
         enableDamping
       />
-      <CameraRig selected={selected} centers={centers} far={lowPower} />
+      {!walk && <CameraRig selected={selected} centers={centers} far={lowPower} />}
+      {walk && (
+        <>
+          <Player
+            avatar={walk.avatar}
+            name={walk.name}
+            n={n}
+            goal={goal}
+            pos={walk.pos}
+            still={still}
+            onIsland={(i) => walk.onIsland(islands[i].chapter.id)}
+          />
+          <Others others={walk.others} n={n} />
+          <ClickMarker goal={goal} />
+        </>
+      )}
     </Canvas>
   );
 }
