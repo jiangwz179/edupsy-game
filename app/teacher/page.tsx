@@ -109,9 +109,37 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
   const [podium, setPodium] = useState<{ user_id: string; coins: number }[]>([]);
   const [showLive, setShowLive] = useState(false);
   const [project, setProject] = useState(false);
+  const [mode, setMode] = useState<"home" | "quiz" | "siege">("home");
+  const [picking, setPicking] = useState(true);
+  const [now, setNow] = useState(Date.now());
+  const { state: village } = useVillageState(cls.id);
   const [used, setUsed] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // 投影模式＝瀏覽器全螢幕；按 Esc 離開時同步關掉
+  useEffect(() => {
+    const sync = () => setProject(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  useEffect(() => {
+    document.body.classList.toggle("projecting", project);
+    return () => document.body.classList.remove("projecting");
+  }, [project]);
+  const toggleProject = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      setProject((v) => !v); // 不支援全螢幕的瀏覽器（如 iPhone）就只放大版面
+    }
+  };
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  const siegeLeft = village?.siege_until ? Math.max(0, new Date(village.siege_until).getTime() - now) : 0;
 
   const q = useMemo(() => bank?.questions.find((x) => x.id === round?.qid), [bank, round?.qid]);
 
@@ -200,8 +228,10 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
     const { error } = await supabase!.rpc("open_round", { p_class: cls.id, p_qid: qid, p_seconds: seconds });
     setBusy(false);
     if (error) setErr(errText(error));
+    else setPicking(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  const blocked = round?.status === "open" || (!round && !!problem);
   const yearOf = (examId: string) => bank?.exams.find((e) => e.id === examId)?.year;
   const inUnit = (x: { sec?: number; exam: string }) => (!unit || x.sec === Number(unit)) && (!year || yearOf(x.exam) === Number(year));
   const years = bank ? [...new Set(bank.exams.map((e) => e.year))].sort((a, b) => b - a) : [];
@@ -237,24 +267,119 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
 
   if (!bank) return <main className="wrap"><p>題庫載入中…</p></main>;
 
-  return (
-    <main className="wrap" style={{ maxWidth: project ? 1280 : 1080 }}>
-      <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
-        <div className="row">
+  const header = (
+    <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
+      <div className="row">
+        {mode === "home" ? (
           <button className="btn ghost small" onClick={onBack}>← 班級</button>
-          <h1 style={{ fontSize: 28 }}>{cls.name}</h1>
-        </div>
-        <div className="row">
-          <span className="mute">班級代碼</span>
-          <span style={{ font: "34px/1 var(--head)", letterSpacing: ".18em", background: "var(--paper)", padding: "6px 14px", borderRadius: 12, border: "1px solid var(--line)" }}>{cls.code}</span>
-          <span className="chip">{board.length} 人已加入</span>
-          <button className="pill" aria-pressed={project} onClick={() => setProject((v) => !v)}>投影模式</button>
-          <a className="pill" href={`/teacher/data?class=${cls.id}`}>數據與成績</a>
-          <a className="pill" href="/teacher/import">匯入題目</a>
-        </div>
+        ) : (
+          <button className="btn ghost small" onClick={() => setMode("home")}>← 全部隊伍</button>
+        )}
+        <h1 style={{ fontSize: 28 }}>{cls.name}{mode === "quiz" ? "・出題" : mode === "siege" ? "・攻防戰" : ""}</h1>
       </div>
+      <div className="row">
+        <span className="mute">班級代碼</span>
+        <span style={{ font: "34px/1 var(--head)", letterSpacing: ".18em", background: "var(--paper)", padding: "6px 14px", borderRadius: 12, border: "1px solid var(--line)" }}>{cls.code}</span>
+        <span className="chip">{board.length} 人已加入</span>
+        <button className="pill" aria-pressed={project} onClick={toggleProject}>{project ? "離開投影（Esc）" : "投影模式"}</button>
+        {!project && <a className="pill" href={`/teacher/data?class=${cls.id}`}>數據與成績</a>}
+        {!project && <a className="pill" href="/teacher/import">匯入題目</a>}
+      </div>
+    </div>
+  );
 
-      {round && q && (
+  // ① 全部隊伍
+  if (mode === "home") {
+    const vil = (t: number) => village?.villages.find((v) => v.team === t);
+    const coinsOf = (t: number) => board.filter((b) => b.team === t).reduce((a, b) => a + b.coins, 0);
+    return (
+      <main className="wrap" style={{ maxWidth: project ? 1400 : 1080 }}>
+        {header}
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <h2 style={{ fontSize: 24 }}>全部隊伍</h2>
+            <span className="mute">學生打開網站 →「課堂同步戰」→ Google 登入 → 輸入代碼 <b>{cls.code}</b> 與座號 → 自己選隊伍</span>
+          </div>
+          <div className="teams big-teams">
+            {[...TEAM_NAMES.keys()].map((t) => {
+              const mem = board.filter((b) => b.team === t);
+              if (t === 0 && mem.length === 0) return null;
+              const v = vil(t);
+              return (
+                <div key={t} className="team" style={{ ["--tc" as string]: TEAM_COLORS[t] } as React.CSSProperties}>
+                  <b>{TEAM_NAMES[t]}</b>
+                  <span className={mem.length === 1 || (t === 0 && mem.length > 0) ? "warn" : ""}>
+                    {mem.length} 人{t > 0 && mem.length > 0 && <>・<span className="coin">{coinsOf(t)}</span></>}
+                  </span>
+                  {t > 0 && v && mem.length > 0 && (
+                    <span>村莊 {v.hp}/{v.max_hp}・{v.points} 分・建築 {v.levels.reduce((a, b) => a + b, 0)} 級</span>
+                  )}
+                  <small>{mem.map((m) => `${m.seat_no} ${m.display_name}`).join("、") || "還沒有人"}</small>
+                </div>
+              );
+            })}
+          </div>
+          {!round && problem && problem !== "讀取中" && <p className="notice" style={{ marginTop: 14 }}>還不能開始出題：{problem}</p>}
+        </div>
+        <div className="mode-pick">
+          <button className="mode-btn" onClick={() => { setMode("quiz"); setPicking(!round || round.status === "revealed"); }}>
+            <b>出題</b>
+            <span>{round?.status === "open" ? "有一題正在作答，回到題目畫面" : "課堂同步戰：全班同時作答，看分布與解析"}</span>
+          </button>
+          <button className="mode-btn sea" onClick={() => setMode("siege")}>
+            <b>攻防戰</b>
+            <span>{siegeLeft > 0 ? `攻城戰進行中，剩 ${Math.ceil(siegeLeft / 60000)} 分鐘` : "開攻城戰、看各隊村莊與排行"}</span>
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  // ② 攻防戰
+  if (mode === "siege") {
+    return (
+      <main className="wrap" style={{ maxWidth: project ? 1400 : 1080 }}>
+        {header}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16, alignItems: "start" }}>
+          <SiegeCard classId={cls.id} />
+          <div className="card">
+            <h2 style={{ fontSize: 22, marginBottom: 8 }}>小隊金幣榜</h2>
+            {teams.length === 0 ? (
+              <p className="mute">還沒有學生加入。</p>
+            ) : (
+              <ol style={{ margin: 0, paddingLeft: 22 }}>
+                {teams.map(([t, v]) => (
+                  <li key={t} style={{ marginBottom: 4 }}>
+                    {TEAM_NAMES[t]}（{v.n} 人）<span className="coin" style={{ marginLeft: 6 }}>{v.coins}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {board.length > 0 && (
+              <>
+                <h3 style={{ fontSize: 18, margin: "16px 0 6px" }}>個人前十名</h3>
+                <ol style={{ margin: 0, paddingLeft: 22 }}>
+                  {[...board].sort((a, b) => b.coins - a.coins).slice(0, 10).map((m) => (
+                    <li key={m.user_id}>
+                      {m.seat_no} 號 {m.display_name} <span className="coin" style={{ marginLeft: 6 }}>{m.coins}</span>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  // ③ 出題：先選題，出題後才是題目畫面
+  const showQuestion = !!(round && q && !picking);
+  return (
+    <main className="wrap" style={{ maxWidth: project ? 1400 : 1080 }}>
+      {header}
+
+      {showQuestion && round && q && (
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
             <span className="chip" style={{ background: round.status === "open" ? "#fff3d6" : "var(--good-bg)" }}>
@@ -315,6 +440,7 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
                 {secondsPicker}
                 <button className="btn" onClick={openNext} disabled={busy}>照簡報順序出下一題</button>
                 <button className="btn sea" onClick={openRandom} disabled={busy}>隨機出一題</button>
+                <button className="btn ghost" onClick={() => setPicking(true)}>自己選題</button>
               </>
             )}
           </div>
@@ -322,36 +448,13 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
         </div>
       )}
 
-      {!round && (
-        <div className="card" style={{ marginBottom: 16, textAlign: "center" }}>
-          <p className="mute" style={{ margin: 0 }}>請學生打開網站 →「課堂同步戰」→ Google 登入 → 輸入代碼與座號</p>
-          <div style={{ font: "clamp(48px, 9vw, 96px)/1.1 var(--head)", letterSpacing: ".2em", margin: "10px 0" }}>{cls.code}</div>
-          <p style={{ fontSize: 18 }}>已加入 <b>{board.length}</b> 人・學生自己選隊伍</p>
-          <div className="teams" style={{ textAlign: "left" }}>
-            {[...TEAM_NAMES.keys()].map((t) => {
-              const mem = board.filter((b) => b.team === t);
-              if (t === 0 && mem.length === 0) return null;
-              return (
-                <div key={t} className="team" style={{ ["--tc" as string]: TEAM_COLORS[t] } as React.CSSProperties}>
-                  <b>{TEAM_NAMES[t]}</b>
-                  <span className={mem.length === 1 || t === 0 ? "warn" : ""}>{mem.length} 人</span>
-                  <small>{mem.map((m) => `${m.seat_no} ${m.display_name}`).join("、") || "還沒有人"}</small>
-                </div>
-              );
-            })}
-          </div>
-          {problem && problem !== "讀取中" && <p className="notice" style={{ marginTop: 14 }}>還不能開始：{problem}</p>}
-          <div className="row" style={{ justifyContent: "center", marginTop: 18 }}>
-            {secondsPicker}
-            <button className="btn" onClick={openNext} disabled={busy || pool.length === 0 || !!problem}>開始第一題</button>
-          </div>
-          {err && <p className="err">{err}</p>}
-        </div>
-      )}
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, alignItems: "start" }}>
+      {!showQuestion && (
         <div className="card">
-          <h2 style={{ fontSize: 22 }}>出題</h2>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <h2 style={{ fontSize: 22 }}>選題目</h2>
+            {round && q && <button className="btn ghost small" onClick={() => setPicking(false)}>回到上一題的結果</button>}
+          </div>
+          {!round && problem && problem !== "讀取中" && <p className="notice">還不能開始：{problem}（回「全部隊伍」看各隊人數）</p>}
           <div className="row" style={{ margin: "10px 0" }}>
             <select className="input" style={{ width: "auto", flex: "1 1 130px" }} value={year} onChange={(e) => setYear(e.target.value)} aria-label="考古題年度">
               <option value="">全部年度</option>
@@ -362,55 +465,24 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
               {bank.meta.units.map((u) => <option key={u.id} value={u.id}>{u.id}. {u.name}</option>)}
             </select>
             {secondsPicker}
-            <button className="btn small" onClick={openNext} disabled={busy || round?.status === "open"}>照順序出題</button>
-            <button className="btn small sea" onClick={openRandom} disabled={busy || round?.status === "open"}>隨機</button>
+            <button className="btn small" onClick={openNext} disabled={busy || blocked}>照順序出題</button>
+            <button className="btn small sea" onClick={openRandom} disabled={busy || blocked}>隨機</button>
           </div>
-          {!round && err && <p className="err">{err}</p>}
-          <div style={{ display: "grid", gap: 8, maxHeight: 520, overflow: "auto", paddingRight: 4 }}>
-            {pool
-              .filter(inUnit)
-              .map((x) => (
-                <div key={x.id} className="opt" style={{ gridTemplateColumns: "minmax(0,1fr) auto", cursor: "default", opacity: used.includes(x.id) ? 0.6 : 1 }}>
-                  <span>
-                    <small className="mute">{yearOf(x.exam)} 年・{bank.exams.find((e) => e.id === x.exam)?.subject}・{shortNo(x.no)}・<b>{x.topic}</b>{used.includes(x.id) ? "・出過" : ""}</small>
-                    <br />
-                    {x.q.length > 70 ? x.q.slice(0, 70) + "…" : x.q}
-                  </span>
-                  <button className="btn small" onClick={() => open(x.id)} disabled={busy || round?.status === "open"}>出這題</button>
-                </div>
-              ))}
+          {err && <p className="err">{err}</p>}
+          <div style={{ display: "grid", gap: 8, maxHeight: 560, overflow: "auto", paddingRight: 4 }}>
+            {pool.filter(inUnit).map((x) => (
+              <div key={x.id} className="opt" style={{ gridTemplateColumns: "minmax(0,1fr) auto", cursor: "default", opacity: used.includes(x.id) ? 0.6 : 1 }}>
+                <span>
+                  <small className="mute">{yearOf(x.exam)} 年・{bank.exams.find((e) => e.id === x.exam)?.subject}・{shortNo(x.no)}・<b>{x.topic}</b>{used.includes(x.id) ? "・出過" : ""}</small>
+                  <br />
+                  {x.q.length > 70 ? x.q.slice(0, 70) + "…" : x.q}
+                </span>
+                <button className="btn small" onClick={() => open(x.id)} disabled={busy || blocked}>出這題</button>
+              </div>
+            ))}
           </div>
         </div>
-
-        <SiegeCard classId={cls.id} />
-
-        <div className="card">
-          <h2 style={{ fontSize: 22, marginBottom: 8 }}>小隊金幣榜</h2>
-          {teams.length === 0 ? (
-            <p className="mute">還沒有學生加入。請學生打開網站 →「課堂同步戰」→ 用 Google 登入 → 輸入代碼 <b>{cls.code}</b> 與座號。</p>
-          ) : (
-            <ol style={{ margin: 0, paddingLeft: 22 }}>
-              {teams.map(([t, v]) => (
-                <li key={t} style={{ marginBottom: 4 }}>
-                  {TEAM_NAMES[t]}（{v.n} 人）<span className="coin" style={{ marginLeft: 6 }}>{v.coins}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          {board.length > 0 && (
-            <>
-              <h3 style={{ fontSize: 18, margin: "16px 0 6px" }}>個人前十名</h3>
-              <ol style={{ margin: 0, paddingLeft: 22 }}>
-                {[...board].sort((a, b) => b.coins - a.coins).slice(0, 10).map((m) => (
-                  <li key={m.user_id}>
-                    {m.seat_no} 號 {m.display_name} <span className="coin" style={{ marginLeft: 6 }}>{m.coins}</span>
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
-        </div>
-      </div>
+      )}
     </main>
   );
 }

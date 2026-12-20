@@ -271,3 +271,18 @@ button.team:hover { border-color: var(--tc); }
 .wq-head { width: 100%; display: flex; justify-content: space-between; gap: 10px; align-items: center; text-align: left; border: 0; background: transparent; padding: 10px 12px; }
 .wq-body { padding: 0 14px 14px; font-size: 15px; }
 .chip.bad { background: var(--bad-bg); border-color: #f0b9aa; color: var(--bad); }
+
+/* 老師主控台：全部隊伍 → 出題／攻防戰 */
+.big-teams { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.big-teams .team { min-height: 110px; }
+.mode-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.mode-btn { display: grid; gap: 6px; text-align: left; border: 0; border-radius: 22px; padding: 24px 26px; cursor: pointer; color: #fff; background: linear-gradient(135deg, var(--coral), #f39a6b); box-shadow: 0 8px 22px rgba(0,0,0,.12); font: inherit; }
+.mode-btn.sea { background: linear-gradient(135deg, #2c6e8a, #3f9bb5); }
+.mode-btn b { font: 34px/1.1 var(--head); }
+.mode-btn span { font-size: 16px; opacity: .92; }
+.mode-btn:hover { transform: translateY(-2px); }
+.mode-btn:focus-visible { outline: 4px solid #1d3b4f; outline-offset: 3px; }
+/* 投影模式（全螢幕）：藏起上方選單，畫面放大 */
+body.projecting header.top, body.projecting > header, body.projecting .topbar { display: none; }
+body.projecting { font-size: 20px; }
+body.projecting .wrap { padding-top: 18px; }
