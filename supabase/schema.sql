@@ -350,3 +350,14 @@ begin
     alter publication supabase_realtime add table public.responses;
   end if;
 end $$;
+
+-- ───────── 權限（新版 Supabase 預設不開放新資料表，要明確授權）─────────
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles, public.classes, public.class_members, public.rounds, public.responses, public.progress to authenticated;
+grant update (display_name) on public.profiles to authenticated;
+grant execute on function
+  public.is_teacher(uuid), public.is_member(uuid), public.shares_class(uuid),
+  public.create_class(text), public.join_class(text, integer), public.open_round(uuid, text, integer),
+  public.submit_answer(bigint, integer[], smallint), public.reveal_round(bigint), public.round_stats(bigint),
+  public.class_board(uuid), public.record_study(text, boolean)
+to authenticated;
