@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase, useSession, errText } from "@/lib/supabase";
 import { useBank, shortNo } from "@/lib/bank";
-import { useLatestRound, useCountdown, fetchStats, fetchBoard, TEAM_NAMES, type Stats, type Member } from "@/lib/live";
+import { useLatestRound, useCountdown, fetchStats, fetchBoard, TEAM_NAMES, TEAM_COLORS, type Stats, type Member } from "@/lib/live";
 import QuestionView, { AnswerHeader } from "@/components/QuestionView";
 import Distribution from "@/components/Distribution";
 import SignInGate from "@/components/SignInGate";
@@ -92,6 +92,7 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
   const [seconds, setSeconds] = useState(30);
   const [unit, setUnit] = useState("");
   const [year, setYear] = useState("");
+  const [problem, setProblem] = useState<string | null>("讀取中");
   const [podium, setPodium] = useState<{ user_id: string; coins: number }[]>([]);
   const [showLive, setShowLive] = useState(false);
   const [project, setProject] = useState(false);
@@ -110,12 +111,17 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
     fetchBoard(cls.id).then(setBoard);
   }, [cls.id, round?.id]);
 
-  // 還沒開始或揭曉後：每 5 秒更新名單，看到誰剛加入
+  // 還沒開始或揭曉後：每 4 秒更新名單，看到誰剛加入、選了哪隊
   useEffect(() => {
     if (round?.status === "open") return;
-    const t = window.setInterval(() => fetchBoard(cls.id).then(setBoard), 5000);
+    const load = () => {
+      fetchBoard(cls.id).then(setBoard);
+      if (!round) supabase!.rpc("start_problems", { p_class: cls.id }).then(({ data }) => setProblem((data as string) || null));
+    };
+    load();
+    const t = window.setInterval(load, 4000);
     return () => window.clearInterval(t);
-  }, [cls.id, round?.status]);
+  }, [cls.id, round?.status, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 作答中：有人交卷就更新人數與分布
   useEffect(() => {
@@ -281,11 +287,23 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
         <div className="card" style={{ marginBottom: 16, textAlign: "center" }}>
           <p className="mute" style={{ margin: 0 }}>請學生打開網站 →「課堂同步戰」→ Google 登入 → 輸入代碼與座號</p>
           <div style={{ font: "clamp(48px, 9vw, 96px)/1.1 var(--head)", letterSpacing: ".2em", margin: "10px 0" }}>{cls.code}</div>
-          <p style={{ fontSize: 18 }}>已加入 <b>{board.length}</b> 人</p>
-          <div className="roster" style={{ justifyContent: "center" }}>
-            {board.map((m) => <span key={m.user_id}>{m.seat_no} {m.display_name}</span>)}
+          <p style={{ fontSize: 18 }}>已加入 <b>{board.length}</b> 人・學生自己選隊伍</p>
+          <div className="teams" style={{ textAlign: "left" }}>
+            {[...TEAM_NAMES.keys()].map((t) => {
+              const mem = board.filter((b) => b.team === t);
+              if (t === 0 && mem.length === 0) return null;
+              return (
+                <div key={t} className="team" style={{ ["--tc" as string]: TEAM_COLORS[t] } as React.CSSProperties}>
+                  <b>{TEAM_NAMES[t]}</b>
+                  <span className={mem.length === 1 || t === 0 ? "warn" : ""}>{mem.length} 人</span>
+                  <small>{mem.map((m) => `${m.seat_no} ${m.display_name}`).join("、") || "還沒有人"}</small>
+                </div>
+              );
+            })}
           </div>
-          <button className="btn" style={{ marginTop: 18 }} onClick={openNext} disabled={busy || pool.length === 0}>開始第一題</button>
+          {problem && problem !== "讀取中" && <p className="notice" style={{ marginTop: 14 }}>還不能開始：{problem}</p>}
+          <button className="btn" style={{ marginTop: 18 }} onClick={openNext} disabled={busy || pool.length === 0 || !!problem}>開始第一題</button>
+          {err && <p className="err">{err}</p>}
         </div>
       )}
 

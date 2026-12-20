@@ -204,3 +204,11 @@ textarea.input { min-height: 120px; resize: vertical; }
 .walk-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 40; background: rgba(14,58,74,.85); color: var(--foam); border-radius: 999px; padding: 6px 14px; font-size: 14px; white-space: nowrap; }
 .other-tag { background: rgba(255,250,240,.9); border-radius: 8px; padding: 1px 7px; font: 12px/1.4 var(--body); color: var(--ink); white-space: nowrap; }
 .other-tag.me { background: var(--coral); color: #fff; font-weight: 700; }
+.teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+.team { display: grid; gap: 2px; text-align: left; border: 2px solid var(--line); border-left: 8px solid var(--tc); background: #fff; border-radius: 14px; padding: 10px 12px; min-height: 76px; }
+button.team:hover { border-color: var(--tc); }
+.team.mine { background: color-mix(in srgb, var(--tc) 14%, #fff); border-color: var(--tc); }
+.team b { font-size: 17px; }
+.team span { font-size: 14px; color: var(--mute); }
+.team span.warn { color: var(--bad); font-weight: 700; }
+.team small { font-size: 13px; color: var(--mute); line-height: 1.4; }

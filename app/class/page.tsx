@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase, useSession, useProfile, refreshProfile, errText } from "@/lib/supabase";
 import { useBank, LETTERS } from "@/lib/bank";
-import { useLatestRound, useCountdown, fetchStats, fetchBoard, TEAM_NAMES, type Stats, type Member } from "@/lib/live";
+import { useLatestRound, useCountdown, fetchStats, fetchBoard, TEAM_NAMES, TEAM_COLORS, type Stats, type Member } from "@/lib/live";
 import QuestionView, { AnswerHeader } from "@/components/QuestionView";
 import Distribution from "@/components/Distribution";
 import SignInGate from "@/components/SignInGate";
@@ -67,12 +67,12 @@ function JoinForm({ onJoined }: { onJoined: (c: MyClass) => void }) {
     const { data: c } = await supabase!.from("classes").select("name, code").eq("id", data).single();
     localStorage.setItem("edpsy-class", data as string);
     const s = Number(seat);
-    onJoined({ class_id: data as string, seat_no: s, team: Math.min(8, Math.floor((s - 1) / 5) + 1), name: c?.name || "", code: c?.code || "" });
+    onJoined({ class_id: data as string, seat_no: s, team: 0, name: c?.name || "", code: c?.code || "" });
   };
   return (
     <form className="card" onSubmit={join} style={{ maxWidth: 460, margin: "24px auto" }}>
       <h1 style={{ fontSize: 30 }}>加入班級</h1>
-      <p className="mute">輸入老師投影在黑板上的班級代碼，再填你的座號。座號 1–5 號是第 1 隊，6–10 號是第 2 隊，以此類推。</p>
+      <p className="mute">輸入老師投影在黑板上的班級代碼，再填你的座號。加入後就能自己選隊伍。</p>
       <div className="field" style={{ marginTop: 12 }}>
         <label htmlFor="code">班級代碼</label>
         <input id="code" className="input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="例如 K7QH3M" autoCapitalize="characters" required maxLength={6} style={{ letterSpacing: ".2em", fontSize: 22 }} />
@@ -99,6 +99,23 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
   const [stats, setStats] = useState<Stats | null>(null);
   const [mine, setMine] = useState<{ is_correct: boolean; coins: number; choice: number[] } | null>(null);
   const [board, setBoard] = useState<Member[]>([]);
+  const [teamErr, setTeamErr] = useState("");
+  const myTeam = board.find((b) => b.user_id === userId)?.team ?? cls.team;
+  const started = !!round;
+
+  // 還沒開始：每 4 秒更新隊伍名單
+  useEffect(() => {
+    if (started) return;
+    const t = window.setInterval(() => fetchBoard(cls.class_id).then(setBoard), 4000);
+    return () => window.clearInterval(t);
+  }, [started, cls.class_id]);
+
+  const pickTeam = async (team: number) => {
+    setTeamErr("");
+    const { error } = await supabase!.rpc("choose_team", { p_class: cls.class_id, p_team: team });
+    if (error) setTeamErr(errText(error));
+    fetchBoard(cls.class_id).then(setBoard);
+  };
 
   const q = useMemo(() => bank?.questions.find((x) => x.id === round?.qid), [bank, round?.qid]);
 
@@ -156,7 +173,7 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
         <div>
           <h1 style={{ fontSize: 26 }}>{cls.name || "課堂同步戰"}</h1>
           <span className="mute" style={{ fontSize: 14 }}>
-            {cls.seat_no} 號・{TEAM_NAMES[cls.team]}（第 {cls.team} 隊）・{profile?.display_name}
+            {cls.seat_no} 號・{myTeam ? `${TEAM_NAMES[myTeam]}（第 ${myTeam} 隊）` : "還沒選隊伍"}・{profile?.display_name}
           </span>
         </div>
         <div className="row">
@@ -166,10 +183,28 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
         </div>
       </div>
 
-      {!round || !q || !bank ? (
+      {!started ? (
+        <div className="card">
+          <h2 style={{ fontSize: 26 }}>{myTeam ? `你在${TEAM_NAMES[myTeam]}，等老師開始…` : "先選一個隊伍"}</h2>
+          <p className="mute" style={{ marginTop: 4 }}>開始前可以自由換隊。每個隊伍至少要 2 個人，老師才能開始第一題。</p>
+          <div className="teams">
+            {TEAM_NAMES.slice(1).map((nm, i) => {
+              const t = i + 1;
+              const mem = board.filter((b) => b.team === t);
+              return (
+                <button key={t} className={`team${myTeam === t ? " mine" : ""}`} style={{ ["--tc" as string]: TEAM_COLORS[t] } as React.CSSProperties} onClick={() => pickTeam(t)} aria-pressed={myTeam === t}>
+                  <b>{nm}</b>
+                  <span className={mem.length === 1 ? "warn" : ""}>{mem.length} 人{mem.length === 1 ? "・還差 1 人" : ""}</span>
+                  <small>{mem.map((m) => m.display_name).join("、") || "還沒有人"}</small>
+                </button>
+              );
+            })}
+          </div>
+          {teamErr && <p className="err">{teamErr}</p>}
+        </div>
+      ) : !q || !bank ? (
         <div className="card" style={{ textAlign: "center", padding: "48px 20px" }}>
           <h2 style={{ fontSize: 26 }}>等老師出題…</h2>
-          <p className="mute">題目一出來，這裡會自動跳出來。</p>
         </div>
       ) : isOpen ? (
         <div className="card">
@@ -230,12 +265,12 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
         </div>
       )}
 
-      {teams.length > 0 && (
+      {started && teams.length > 0 && (
         <div className="card" style={{ marginTop: 16 }}>
           <h3 style={{ fontSize: 20, marginBottom: 8 }}>小隊金幣榜</h3>
           <ol style={{ margin: 0, paddingLeft: 22 }}>
             {teams.map(([t, c]) => (
-              <li key={t} style={{ fontWeight: t === cls.team ? 700 : 400 }}>
+              <li key={t} style={{ fontWeight: t === myTeam ? 700 : 400 }}>
                 {TEAM_NAMES[t]} <span className="coin" style={{ marginLeft: 6 }}>{c}</span>
               </li>
             ))}

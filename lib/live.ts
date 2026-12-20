@@ -100,4 +100,6 @@ export function useCountdown(round: Round | null) {
   return left;
 }
 
-export const TEAM_NAMES = ["", "珊瑚隊", "海龜隊", "燈塔隊", "海鷗隊", "鯨魚隊", "椰子隊", "浪花隊", "星砂隊"];
+export const TEAM_NAMES = ["未選隊伍", "珊瑚隊", "海龜隊", "燈塔隊", "海鷗隊", "鯨魚隊", "椰子隊", "浪花隊", "星砂隊"];
+
+export const TEAM_COLORS = ["#cfc6b5", "#ef6f53", "#3f9d5a", "#d99a12", "#3b7fc4", "#8e6cc0", "#2a9d8f", "#e76f9a", "#6c757d"];
