@@ -242,3 +242,12 @@ button.team:hover { border-color: var(--tc); }
 .team-tag small { font-size: 11px; opacity: .85; }
 .mini-hp { display: block; width: 90px; height: 6px; border-radius: 999px; background: #e8dcc6; overflow: hidden; }
 .mini-hp i { display: block; height: 100%; }
+.seg { display: flex; gap: 4px; background: var(--line); padding: 4px; border-radius: 999px; }
+.seg .tog { border: 0; border-radius: 999px; min-height: 40px; padding: 0 16px; background: transparent; }
+.seg .tog[aria-pressed="true"] { background: var(--paper); box-shadow: 0 2px 6px -3px rgba(90,60,30,.4); font-weight: 700; }
+.tablewrap { overflow-x: auto; }
+.dtable { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.dtable th { text-align: left; font-weight: 700; color: var(--mute); border-bottom: 2px solid var(--line); padding: 8px; white-space: nowrap; }
+.dtable td { border-bottom: 1px solid var(--line); padding: 8px; vertical-align: top; }
+.rate { width: 90px; height: 8px; border-radius: 999px; background: #efe5d0; overflow: hidden; margin-bottom: 2px; }
+.rate i { display: block; height: 100%; background: var(--bad); }

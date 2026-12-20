@@ -58,7 +58,13 @@ export default function TeacherPage() {
 
   return (
     <main className="wrap" style={{ maxWidth: 720 }}>
-      <h1 style={{ fontSize: 34, marginBottom: 14 }}>老師主控台</h1>
+      <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
+        <h1 style={{ fontSize: 34 }}>老師主控台</h1>
+        <div className="row">
+          <a className="pill" href="/teacher/data">數據與成績</a>
+          <a className="pill" href="/teacher/import">匯入題目</a>
+        </div>
+      </div>
       <form className="card" onSubmit={create}>
         <h2 style={{ fontSize: 22 }}>建立新班級</h2>
         <div className="row" style={{ marginTop: 10 }}>
@@ -243,6 +249,8 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
           <span style={{ font: "34px/1 var(--head)", letterSpacing: ".18em", background: "var(--paper)", padding: "6px 14px", borderRadius: 12, border: "1px solid var(--line)" }}>{cls.code}</span>
           <span className="chip">{board.length} 人已加入</span>
           <button className="pill" aria-pressed={project} onClick={() => setProject((v) => !v)}>投影模式</button>
+          <a className="pill" href={`/teacher/data?class=${cls.id}`}>數據與成績</a>
+          <a className="pill" href="/teacher/import">匯入題目</a>
         </div>
       </div>
 
