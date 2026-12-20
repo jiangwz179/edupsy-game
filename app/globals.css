@@ -184,3 +184,6 @@ textarea.input { min-height: 120px; resize: vertical; }
 .podium { display: grid; gap: 8px; }
 .podium div { display: grid; grid-template-columns: 34px minmax(0,1fr) auto; gap: 10px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
 .podium div b { font: 22px/1 var(--head); color: var(--coral); text-align: center; }
+.name-tag { background: rgba(255,250,240,.95); border-radius: 10px; padding: 2px 9px; font: 14px/1.35 var(--body); color: var(--ink); white-space: nowrap; text-align: center; box-shadow: 0 4px 10px -6px rgba(0,0,0,.45); font-weight: 700; }
+.name-tag small { display: block; font-weight: 400; font-size: 11px; color: var(--mute); }
+.name-tag small:empty { display: none; }
