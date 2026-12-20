@@ -19,7 +19,8 @@ function Study() {
   const [th, setTh] = useState(params.get("th") || "");
   const [type, setType] = useState<"" | "mc" | "a">("");
   const [year, setYear] = useState("");
-  const [mode, setMode] = useState<Mode>("all");
+  const [mode, setMode] = useState<Mode>((params.get("mode") as Mode) || "all");
+  const onlyQ = params.get("q");
   const [shuffle, setShuffle] = useState(false);
   const [idx, setIdx] = useState(0);
   const [chosen, setChosen] = useState<number[]>([]);
@@ -45,6 +46,7 @@ function Study() {
         (!type || (type === "a" ? q.t === "a" : q.t !== "a")) &&
         (!year || bank.exams.find((e) => e.id === q.exam)?.year === Number(year))
     );
+    if (onlyQ) return bank.questions.filter((q) => q.id === onlyQ);
     if (mode === "wrong") qs = qs.filter((q) => (map[q.id]?.wrong || 0) > 0 && !map[q.id]?.last);
     if (mode === "new") qs = qs.filter((q) => !map[q.id]);
     if (shuffle) {
@@ -59,7 +61,7 @@ function Study() {
     return qs;
     // map 只在換模式時重算，避免答完一題清單就變動
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bank, ch, th, type, mode, shuffle, seed, year]);
+  }, [bank, ch, th, type, mode, shuffle, seed, year, onlyQ]);
 
   if (!bank) return <main className="wrap"><p>題庫載入中…</p></main>;
 

@@ -251,3 +251,23 @@ button.team:hover { border-color: var(--tc); }
 .dtable td { border-bottom: 1px solid var(--line); padding: 8px; vertical-align: top; }
 .rate { width: 90px; height: 8px; border-radius: 999px; background: #efe5d0; overflow: hidden; margin-bottom: 2px; }
 .rate i { display: block; height: 100%; background: var(--bad); }
+
+/* ── 我的學習 ── */
+.weak { display: grid; gap: 10px; }
+.weakcard { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; border: 1.5px solid var(--line); border-left: 8px solid var(--tc); border-radius: 14px; padding: 10px 14px; background: #fff; }
+.weakcard .rank { font: 28px/1 var(--head); color: var(--coral); text-align: center; }
+.weakcard small { display: block; }
+@media (max-width: 560px) { .weakcard { grid-template-columns: 32px minmax(0, 1fr); } .weakcard .btn { grid-column: 1 / -1; } }
+.thbars { display: grid; gap: 6px; }
+.thbar { display: grid; grid-template-columns: 150px minmax(0, 1fr) 64px; gap: 10px; align-items: center; text-decoration: none; padding: 2px 0; }
+.thbar .nm { font-size: 14.5px; display: flex; align-items: center; gap: 6px; }
+.thbar .nm i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.thbar .track { height: 14px; background: #efe5d0; border-radius: 999px; overflow: hidden; }
+.thbar .fill { display: block; height: 100%; border-radius: 999px; }
+.thbar .pc { font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; color: var(--mute); }
+.thbar:hover .nm { color: var(--coral); }
+@media (max-width: 560px) { .thbar { grid-template-columns: 110px minmax(0, 1fr) 54px; } }
+.wrongq { border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.wq-head { width: 100%; display: flex; justify-content: space-between; gap: 10px; align-items: center; text-align: left; border: 0; background: transparent; padding: 10px 12px; }
+.wq-body { padding: 0 14px 14px; font-size: 15px; }
+.chip.bad { background: var(--bad-bg); border-color: #f0b9aa; color: var(--bad); }
