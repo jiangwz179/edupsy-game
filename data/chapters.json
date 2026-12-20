@@ -1,0 +1,242 @@
+{
+ "chapters": [
+  {
+   "id": 1,
+   "name": "教育心理學緒論",
+   "short": "緒論",
+   "color": "#e9b872",
+   "theories": [
+    {
+     "id": "research",
+     "name": "研究方法"
+    },
+    {
+     "id": "inclusion",
+     "name": "融合教育"
+    },
+    {
+     "id": "teacher",
+     "name": "教師與班級經營"
+    },
+    {
+     "id": "philo",
+     "name": "教育哲學基礎"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "認知發展與教育",
+   "short": "認知發展",
+   "color": "#7fc8a9",
+   "theories": [
+    {
+     "id": "piaget",
+     "name": "皮亞傑"
+    },
+    {
+     "id": "vygotsky",
+     "name": "維高斯基"
+    },
+    {
+     "id": "bruner",
+     "name": "布魯納"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "社會發展與教育",
+   "short": "社會發展",
+   "color": "#f08a6c",
+   "theories": [
+    {
+     "id": "erikson",
+     "name": "艾瑞克森"
+    },
+    {
+     "id": "kohlberg",
+     "name": "柯柏格與道德"
+    },
+    {
+     "id": "self",
+     "name": "自我與社會認知"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "name": "行為主義學習理論",
+   "short": "行為主義",
+   "color": "#6fa8dc",
+   "theories": [
+    {
+     "id": "pavlov",
+     "name": "古典制約"
+    },
+    {
+     "id": "skinner",
+     "name": "操作制約"
+    },
+    {
+     "id": "bandura",
+     "name": "社會學習論"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "name": "認知心理學學習理論",
+   "short": "認知心理",
+   "color": "#b39ddb",
+   "theories": [
+    {
+     "id": "memory",
+     "name": "訊息處理與記憶"
+    },
+    {
+     "id": "meta",
+     "name": "後設認知"
+    },
+    {
+     "id": "load",
+     "name": "知識類型與認知負荷"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "name": "人本主義學習理論",
+   "short": "人本主義",
+   "color": "#f6c1d0",
+   "theories": [
+    {
+     "id": "maslow",
+     "name": "馬斯洛"
+    },
+    {
+     "id": "rogers",
+     "name": "羅吉斯"
+    },
+    {
+     "id": "combs",
+     "name": "人本教育"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "name": "學習動機",
+   "short": "學習動機",
+   "color": "#ffd166",
+   "theories": [
+    {
+     "id": "weiner",
+     "name": "歸因理論"
+    },
+    {
+     "id": "efficacy",
+     "name": "自我效能"
+    },
+    {
+     "id": "goal",
+     "name": "成就目標與目標結構"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "name": "個別差異",
+   "short": "個別差異",
+   "color": "#9ad0ec",
+   "theories": [
+    {
+     "id": "intel",
+     "name": "智力理論"
+    },
+    {
+     "id": "creative",
+     "name": "創造力"
+    },
+    {
+     "id": "style",
+     "name": "認知風格與期望效應"
+    }
+   ]
+  }
+ ],
+ "links": [
+  {
+   "a": "piaget",
+   "b": "vygotsky",
+   "label": "個人建構 vs. 社會互動內化（110 問答第 1 題）"
+  },
+  {
+   "a": "piaget",
+   "b": "kohlberg",
+   "label": "柯柏格的道德階段建立在皮亞傑的認知發展上"
+  },
+  {
+   "a": "skinner",
+   "b": "weiner",
+   "label": "外在增強 vs. 內在歸因：獎勵撤掉後還想學嗎？"
+  },
+  {
+   "a": "bandura",
+   "b": "efficacy",
+   "label": "班度拉同時提出觀察學習與自我效能"
+  },
+  {
+   "a": "maslow",
+   "b": "goal",
+   "label": "需求滿足是動機的底層"
+  },
+  {
+   "a": "rogers",
+   "b": "teacher",
+   "label": "無條件積極關注與師生溝通（我訊息）"
+  },
+  {
+   "a": "memory",
+   "b": "meta",
+   "label": "知道自己記住了沒，是後設認知在監控記憶"
+  },
+  {
+   "a": "bruner",
+   "b": "memory",
+   "label": "表徵與編碼：讓訊息進入長期記憶"
+  },
+  {
+   "a": "intel",
+   "b": "style",
+   "label": "能力不同，也有偏好的處理方式不同"
+  }
+ ],
+ "units": [
+  {
+   "id": 1,
+   "name": "學習理論",
+   "sub": "行為主義・社會學習・人本主義"
+  },
+  {
+   "id": 2,
+   "name": "認知心理學",
+   "sub": "訊息處理・後設認知・認知發展"
+  },
+  {
+   "id": 3,
+   "name": "學習動機與個別差異",
+   "sub": "學習動機・個別差異・合作學習"
+  },
+  {
+   "id": 4,
+   "name": "社會與道德發展、班級經營",
+   "sub": "社會發展・道德發展・班級經營"
+  },
+  {
+   "id": 5,
+   "name": "教育理念與實務",
+   "sub": "教學方法・教育哲學・師生關係"
+  }
+ ]
+}

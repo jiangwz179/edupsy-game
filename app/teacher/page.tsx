@@ -1,0 +1,349 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { supabase, useSession, errText } from "@/lib/supabase";
+import { useBank, shortNo } from "@/lib/bank";
+import { useLatestRound, useCountdown, fetchStats, fetchBoard, TEAM_NAMES, type Stats, type Member } from "@/lib/live";
+import QuestionView, { AnswerHeader } from "@/components/QuestionView";
+import Distribution from "@/components/Distribution";
+import SignInGate from "@/components/SignInGate";
+
+type Cls = { id: string; name: string; code: string };
+
+export default function TeacherPage() {
+  const { session, ready } = useSession();
+  const [classes, setClasses] = useState<Cls[]>([]);
+  const [current, setCurrent] = useState<Cls | null>(null);
+  const [name, setName] = useState("");
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    if (!supabase || !session) return;
+    supabase
+      .from("classes")
+      .select("id, name, code")
+      .eq("teacher_id", session.user.id)
+      .order("created_at", { ascending: false })
+      .then(({ data }) => {
+        setClasses(data || []);
+        const last = localStorage.getItem("edpsy-teach");
+        setCurrent((data || []).find((c) => c.id === last) || null);
+      });
+  }, [session]);
+
+  if (!ready) return <main className="wrap"><p>載入中…</p></main>;
+  if (!supabase || !session)
+    return (
+      <main className="wrap">
+        <SignInGate next="/teacher" title="老師主控台" text="建立班級、推送考古題給全班、即時看作答分布，再一起揭曉檢討。" />
+      </main>
+    );
+
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr("");
+    const { data, error } = await supabase!.rpc("create_class", { p_name: name });
+    if (error) return setErr(errText(error));
+    const c = data as Cls;
+    setClasses((x) => [c, ...x]);
+    pick(c);
+    setName("");
+  };
+  const pick = (c: Cls) => {
+    localStorage.setItem("edpsy-teach", c.id);
+    setCurrent(c);
+  };
+
+  if (current) return <Console cls={current} onBack={() => setCurrent(null)} />;
+
+  return (
+    <main className="wrap" style={{ maxWidth: 720 }}>
+      <h1 style={{ fontSize: 34, marginBottom: 14 }}>老師主控台</h1>
+      <form className="card" onSubmit={create}>
+        <h2 style={{ fontSize: 22 }}>建立新班級</h2>
+        <div className="row" style={{ marginTop: 10 }}>
+          <input className="input" style={{ flex: "1 1 220px" }} value={name} onChange={(e) => setName(e.target.value)} placeholder="班級名稱，例如：教心 115 上" required />
+          <button className="btn">建立</button>
+        </div>
+        {err && <p className="err">{err}</p>}
+      </form>
+      {classes.length > 0 && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <h2 style={{ fontSize: 22, marginBottom: 10 }}>我的班級</h2>
+          <div style={{ display: "grid", gap: 8 }}>
+            {classes.map((c) => (
+              <button key={c.id} className="opt" style={{ gridTemplateColumns: "minmax(0,1fr) auto" }} onClick={() => pick(c)}>
+                <span><b>{c.name}</b></span>
+                <span className="chip" style={{ letterSpacing: ".15em" }}>{c.code}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
+  const bank = useBank();
+  const { round } = useLatestRound(cls.id);
+  const left = useCountdown(round);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [board, setBoard] = useState<Member[]>([]);
+  const [seconds, setSeconds] = useState(30);
+  const [unit, setUnit] = useState("");
+  const [podium, setPodium] = useState<{ user_id: string; coins: number }[]>([]);
+  const [showLive, setShowLive] = useState(false);
+  const [project, setProject] = useState(false);
+  const [used, setUsed] = useState<string[]>([]);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const q = useMemo(() => bank?.questions.find((x) => x.id === round?.qid), [bank, round?.qid]);
+
+  useEffect(() => {
+    supabase!
+      .from("rounds")
+      .select("qid")
+      .eq("class_id", cls.id)
+      .then(({ data }) => setUsed((data || []).map((r) => r.qid)));
+    fetchBoard(cls.id).then(setBoard);
+  }, [cls.id, round?.id]);
+
+  // 還沒開始或揭曉後：每 5 秒更新名單，看到誰剛加入
+  useEffect(() => {
+    if (round?.status === "open") return;
+    const t = window.setInterval(() => fetchBoard(cls.id).then(setBoard), 5000);
+    return () => window.clearInterval(t);
+  }, [cls.id, round?.status]);
+
+  // 作答中：有人交卷就更新人數與分布
+  useEffect(() => {
+    if (!round) return;
+    setShowLive(false);
+    fetchStats(round.id).then(setStats);
+    const ch = supabase!
+      .channel(`resp-${round.id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "responses", filter: `round_id=eq.${round.id}` }, () =>
+        fetchStats(round.id).then(setStats)
+      )
+      .subscribe();
+    const poll = window.setInterval(() => fetchStats(round.id).then(setStats), 4000);
+    return () => {
+      supabase!.removeChannel(ch);
+      window.clearInterval(poll);
+    };
+  }, [round?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (round?.status === "revealed") {
+      fetchStats(round.id).then(setStats);
+      fetchBoard(cls.id).then(setBoard);
+      supabase!
+        .from("responses")
+        .select("user_id, coins")
+        .eq("round_id", round.id)
+        .eq("is_correct", true)
+        .order("coins", { ascending: false })
+        .limit(5)
+        .then(({ data }) => setPodium(data || []));
+    } else setPodium([]);
+  }, [round?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pool = useMemo(() => (bank ? bank.questions.filter((x) => x.t !== "a") : []), [bank]);
+
+  const open = async (qid: string) => {
+    setErr("");
+    setBusy(true);
+    const { error } = await supabase!.rpc("open_round", { p_class: cls.id, p_qid: qid, p_seconds: seconds });
+    setBusy(false);
+    if (error) setErr(errText(error));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const inUnit = (x: { sec?: number }) => !unit || x.sec === Number(unit);
+  const openRandom = () => {
+    const fresh = pool.filter((x) => !used.includes(x.id) && inUnit(x));
+    const list = fresh.length ? fresh : pool.filter(inUnit);
+    if (list.length) open(list[Math.floor(Math.random() * list.length)].id);
+  };
+  // 照簡報順序：目前這題之後、還沒出過的下一題
+  const openNext = () => {
+    const list = pool.filter(inUnit);
+    const at = round ? list.findIndex((x) => x.id === round.qid) : -1;
+    const after = [...list.slice(at + 1), ...list.slice(0, at + 1)];
+    const nxt = after.find((x) => !used.includes(x.id)) || after[0];
+    if (nxt) open(nxt.id);
+  };
+  const reveal = async () => {
+    if (!round) return;
+    setBusy(true);
+    const { error } = await supabase!.rpc("reveal_round", { p_round: round.id });
+    setBusy(false);
+    if (error) setErr(errText(error));
+  };
+
+  const teams = useMemo(() => {
+    const m = new Map<number, { coins: number; n: number }>();
+    board.forEach((b) => {
+      const t = m.get(b.team) || { coins: 0, n: 0 };
+      m.set(b.team, { coins: t.coins + b.coins, n: t.n + 1 });
+    });
+    return [...m.entries()].sort((a, b) => b[1].coins - a[1].coins);
+  }, [board]);
+
+  if (!bank) return <main className="wrap"><p>題庫載入中…</p></main>;
+
+  return (
+    <main className="wrap" style={{ maxWidth: project ? 1280 : 1080 }}>
+      <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
+        <div className="row">
+          <button className="btn ghost small" onClick={onBack}>← 班級</button>
+          <h1 style={{ fontSize: 28 }}>{cls.name}</h1>
+        </div>
+        <div className="row">
+          <span className="mute">班級代碼</span>
+          <span style={{ font: "34px/1 var(--head)", letterSpacing: ".18em", background: "var(--paper)", padding: "6px 14px", borderRadius: 12, border: "1px solid var(--line)" }}>{cls.code}</span>
+          <span className="chip">{board.length} 人已加入</span>
+          <button className="pill" aria-pressed={project} onClick={() => setProject((v) => !v)}>投影模式</button>
+        </div>
+      </div>
+
+      {round && q && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
+            <span className="chip" style={{ background: round.status === "open" ? "#fff3d6" : "var(--good-bg)" }}>
+              {round.status === "open" ? (left > 0 ? "作答中" : "時間到") : "已揭曉"}
+            </span>
+            {round.status === "open" && <span style={{ font: "36px/1 var(--head)" }}>{left} 秒</span>}
+            <span style={{ fontSize: 18 }}>
+              已作答 <b>{stats?.answered ?? 0}</b> / {stats?.members ?? board.length}
+            </span>
+          </div>
+          {round.status === "revealed" && <AnswerHeader q={q} />}
+          <QuestionView bank={bank} q={q} chosen={[]} revealed={round.status === "revealed"} big={project} tiles={round.status === "open"} disabled />
+          {stats && (round.status === "revealed" || showLive) && (
+            <div style={{ marginTop: 20 }}>
+              <h3 style={{ fontSize: 20, marginBottom: 8 }}>
+                全班作答分布
+                {round.status === "revealed" && stats.answered > 0 && `（答對率 ${Math.round((stats.correct / stats.answered) * 100)}%）`}
+              </h3>
+              <Distribution q={q} stats={stats} showKey={round.status === "revealed"} />
+              {round.status === "revealed" && stats.teams.length > 0 && (
+                <div className="row" style={{ marginTop: 14 }}>
+                  {stats.teams.map((t) => (
+                    <span key={t.team} className="chip" style={{ fontSize: 14 }}>
+                      {TEAM_NAMES[t.team]} {t.answered ? Math.round((t.correct / t.answered) * 100) : 0}%
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {round.status === "revealed" && podium.length > 0 && (
+            <div style={{ marginTop: 20 }}>
+              <h3 style={{ fontSize: 20, marginBottom: 8 }}>本題最快答對</h3>
+              <div className="podium">
+                {podium.map((p, i) => {
+                  const m = board.find((b) => b.user_id === p.user_id);
+                  return (
+                    <div key={p.user_id}>
+                      <b>{i + 1}</b>
+                      <span>{m ? `${m.seat_no} 號 ${m.display_name}・${TEAM_NAMES[m.team]}` : "同學"}</span>
+                      <span className="coin">+{p.coins}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="row" style={{ marginTop: 18 }}>
+            {round.status === "open" ? (
+              <>
+                <button className="btn" onClick={reveal} disabled={busy}>揭曉答案與分布</button>
+                <button className="pill" aria-pressed={showLive} onClick={() => setShowLive((v) => !v)}>
+                  {showLive ? "隱藏即時分布" : "偷看即時分布（投影時建議先別開）"}
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="btn" onClick={openNext} disabled={busy}>照簡報順序出下一題</button>
+                <button className="btn sea" onClick={openRandom} disabled={busy}>隨機出一題</button>
+              </>
+            )}
+          </div>
+          {err && <p className="err">{err}</p>}
+        </div>
+      )}
+
+      {!round && (
+        <div className="card" style={{ marginBottom: 16, textAlign: "center" }}>
+          <p className="mute" style={{ margin: 0 }}>請學生打開網站 →「課堂同步戰」→ Google 登入 → 輸入代碼與座號</p>
+          <div style={{ font: "clamp(48px, 9vw, 96px)/1.1 var(--head)", letterSpacing: ".2em", margin: "10px 0" }}>{cls.code}</div>
+          <p style={{ fontSize: 18 }}>已加入 <b>{board.length}</b> 人</p>
+          <div className="roster" style={{ justifyContent: "center" }}>
+            {board.map((m) => <span key={m.user_id}>{m.seat_no} {m.display_name}</span>)}
+          </div>
+          <button className="btn" style={{ marginTop: 18 }} onClick={openNext} disabled={busy || pool.length === 0}>開始第一題</button>
+        </div>
+      )}
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16, alignItems: "start" }}>
+        <div className="card">
+          <h2 style={{ fontSize: 22 }}>出題</h2>
+          <div className="row" style={{ margin: "10px 0" }}>
+            <select className="input" style={{ width: "auto", flex: "1 1 180px" }} value={unit} onChange={(e) => setUnit(e.target.value)} aria-label="單元">
+              <option value="">全部單元</option>
+              {bank.meta.units.map((u) => <option key={u.id} value={u.id}>{u.id}. {u.name}</option>)}
+            </select>
+            <select className="input" style={{ width: "auto", flex: "1 1 110px" }} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} aria-label="作答秒數">
+              {[20, 30, 45, 60, 90].map((s) => <option key={s} value={s}>{s} 秒</option>)}
+            </select>
+            <button className="btn small" onClick={openNext} disabled={busy || round?.status === "open"}>照順序出題</button>
+            <button className="btn small sea" onClick={openRandom} disabled={busy || round?.status === "open"}>隨機</button>
+          </div>
+          {!round && err && <p className="err">{err}</p>}
+          <div style={{ display: "grid", gap: 8, maxHeight: 520, overflow: "auto", paddingRight: 4 }}>
+            {pool
+              .filter(inUnit)
+              .map((x) => (
+                <div key={x.id} className="opt" style={{ gridTemplateColumns: "minmax(0,1fr) auto", cursor: "default", opacity: used.includes(x.id) ? 0.6 : 1 }}>
+                  <span>
+                    <small className="mute">{bank.exams.find((e) => e.id === x.exam)?.subject}・{shortNo(x.no)}・<b>{x.topic}</b>{used.includes(x.id) ? "・出過" : ""}</small>
+                    <br />
+                    {x.q.length > 70 ? x.q.slice(0, 70) + "…" : x.q}
+                  </span>
+                  <button className="btn small" onClick={() => open(x.id)} disabled={busy || round?.status === "open"}>出這題</button>
+                </div>
+              ))}
+          </div>
+        </div>
+
+        <div className="card">
+          <h2 style={{ fontSize: 22, marginBottom: 8 }}>小隊金幣榜</h2>
+          {teams.length === 0 ? (
+            <p className="mute">還沒有學生加入。請學生打開網站 →「課堂同步戰」→ 用 Google 登入 → 輸入代碼 <b>{cls.code}</b> 與座號。</p>
+          ) : (
+            <ol style={{ margin: 0, paddingLeft: 22 }}>
+              {teams.map(([t, v]) => (
+                <li key={t} style={{ marginBottom: 4 }}>
+                  {TEAM_NAMES[t]}（{v.n} 人）<span className="coin" style={{ marginLeft: 6 }}>{v.coins}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {board.length > 0 && (
+            <>
+              <h3 style={{ fontSize: 18, margin: "16px 0 6px" }}>個人前十名</h3>
+              <ol style={{ margin: 0, paddingLeft: 22 }}>
+                {[...board].sort((a, b) => b.coins - a.coins).slice(0, 10).map((m) => (
+                  <li key={m.user_id}>
+                    {m.seat_no} 號 {m.display_name} <span className="coin" style={{ marginLeft: 6 }}>{m.coins}</span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
