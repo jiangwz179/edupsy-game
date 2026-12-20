@@ -89,7 +89,13 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
   const left = useCountdown(round);
   const [stats, setStats] = useState<Stats | null>(null);
   const [board, setBoard] = useState<Member[]>([]);
-  const [seconds, setSeconds] = useState(30);
+  const [seconds, setSeconds] = useState(() => {
+    if (typeof window === "undefined") return 30;
+    return Number(localStorage.getItem("edpsy-secs")) || 30;
+  });
+  useEffect(() => {
+    localStorage.setItem("edpsy-secs", String(seconds));
+  }, [seconds]);
   const [unit, setUnit] = useState("");
   const [year, setYear] = useState("");
   const [problem, setProblem] = useState<string | null>("讀取中");
@@ -101,6 +107,29 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const q = useMemo(() => bank?.questions.find((x) => x.id === round?.qid), [bank, round?.qid]);
+
+  // 作答秒數：常用秒數一鍵選，也可以自己輸入 10～300 秒
+  const secondsPicker = (
+    <span className="row" style={{ gap: 6 }}>
+      <label className="mute" htmlFor="secs" style={{ fontSize: 14 }}>作答</label>
+      <input
+        id="secs"
+        className="input"
+        type="number"
+        inputMode="numeric"
+        min={10}
+        max={300}
+        value={seconds}
+        onChange={(e) => setSeconds(Math.max(10, Math.min(300, Number(e.target.value) || 10)))}
+        style={{ width: 84 }}
+        aria-label="作答秒數"
+      />
+      <span className="mute" style={{ fontSize: 14 }}>秒</span>
+      {[15, 30, 60, 90].map((v) => (
+        <button key={v} type="button" className="pill small-pill" aria-pressed={seconds === v} onClick={() => setSeconds(v)}>{v}</button>
+      ))}
+    </span>
+  );
 
   useEffect(() => {
     supabase!
@@ -274,6 +303,7 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
               </>
             ) : (
               <>
+                {secondsPicker}
                 <button className="btn" onClick={openNext} disabled={busy}>照簡報順序出下一題</button>
                 <button className="btn sea" onClick={openRandom} disabled={busy}>隨機出一題</button>
               </>
@@ -302,7 +332,10 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
             })}
           </div>
           {problem && problem !== "讀取中" && <p className="notice" style={{ marginTop: 14 }}>還不能開始：{problem}</p>}
-          <button className="btn" style={{ marginTop: 18 }} onClick={openNext} disabled={busy || pool.length === 0 || !!problem}>開始第一題</button>
+          <div className="row" style={{ justifyContent: "center", marginTop: 18 }}>
+            {secondsPicker}
+            <button className="btn" onClick={openNext} disabled={busy || pool.length === 0 || !!problem}>開始第一題</button>
+          </div>
           {err && <p className="err">{err}</p>}
         </div>
       )}
@@ -319,9 +352,7 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
               <option value="">全部單元</option>
               {bank.meta.units.map((u) => <option key={u.id} value={u.id}>{u.id}. {u.name}</option>)}
             </select>
-            <select className="input" style={{ width: "auto", flex: "1 1 110px" }} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} aria-label="作答秒數">
-              {[20, 30, 45, 60, 90].map((s) => <option key={s} value={s}>{s} 秒</option>)}
-            </select>
+            {secondsPicker}
             <button className="btn small" onClick={openNext} disabled={busy || round?.status === "open"}>照順序出題</button>
             <button className="btn small sea" onClick={openRandom} disabled={busy || round?.status === "open"}>隨機</button>
           </div>
