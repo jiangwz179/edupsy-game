@@ -10,9 +10,9 @@ export type ScholarSpec = {
   style: "short" | "bald" | "bun" | "curly" | "side";
   beard?: boolean;
   glasses?: boolean;
-  prop: Prop;
+  prop?: Prop;
 };
-type Prop =
+export type Prop =
   | "box" | "bell" | "doll" | "blocks" | "ladder" | "spiral" | "stairs" | "scale" | "mirror"
   | "bulb" | "magnifier" | "books" | "pyramid" | "heart" | "flower" | "dice" | "trophy"
   | "target" | "puzzle" | "palette" | "flask" | "hands" | "board" | "scroll";
@@ -235,13 +235,14 @@ function PropModel({ prop, accent }: { prop: Prop; accent: string }) {
   }
 }
 
-export default function Scholar({ spec, coat, still, phase }: { spec: ScholarSpec; coat: string; still: boolean; phase: number }) {
+export default function Scholar({ spec, coat, still, phase, walking }: { spec: ScholarSpec; coat: string; still: boolean; phase: number; walking?: { current: boolean } }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     if (still || !ref.current) return;
-    const t = clock.getElapsedTime() * 2 + phase;
-    ref.current.position.y = Math.abs(Math.sin(t)) * 0.06;
-    ref.current.rotation.z = Math.sin(t) * 0.05;
+    const fast = walking?.current;
+    const t = clock.getElapsedTime() * (fast ? 9 : 2) + phase;
+    ref.current.position.y = Math.abs(Math.sin(t)) * (fast ? 0.1 : 0.06);
+    ref.current.rotation.z = Math.sin(t) * (fast ? 0.09 : 0.05);
   });
   const hairTop =
     spec.style === "bald" ? null : spec.style === "bun" ? (
@@ -287,9 +288,11 @@ export default function Scholar({ spec, coat, still, phase }: { spec: ScholarSpe
       ))}
       {spec.beard && <mesh position={[0, 0.6, 0.18]} scale={[1, 0.8, 0.7]}><sphereGeometry args={[0.16, 10, 8]} />{m(spec.hair)}</mesh>}
       {/* 道具放在身旁 */}
-      <group position={[0.38, 0, 0.12]}>
-        <PropModel prop={spec.prop} accent={coat} />
-      </group>
+      {spec.prop && (
+        <group position={[0.38, 0, 0.12]}>
+          <PropModel prop={spec.prop} accent={coat} />
+        </group>
+      )}
     </group>
   );
 }

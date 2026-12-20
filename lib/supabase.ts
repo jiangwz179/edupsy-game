@@ -61,9 +61,15 @@ export function useProfile(userId: string | undefined) {
 
 export function signInWithGoogle(next: string) {
   if (!supabase) return;
+  // 登入後要回到的頁面存在瀏覽器，回呼網址不帶參數，Supabase 比對允許清單時才不會失敗
+  try {
+    localStorage.setItem("edpsy-after-login", next);
+  } catch {
+    /* ignore */
+  }
   supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
+    options: { redirectTo: `${window.location.origin}/auth/callback` },
   });
 }
 

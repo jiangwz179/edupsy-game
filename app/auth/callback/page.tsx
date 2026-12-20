@@ -9,7 +9,14 @@ function Callback() {
   const [msg, setMsg] = useState("登入中…");
 
   useEffect(() => {
-    const next = params.get("next") || "/";
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem("edpsy-after-login");
+      localStorage.removeItem("edpsy-after-login");
+    } catch {
+      saved = null;
+    }
+    const next = params.get("next") || saved || "/";
     const safe = next.startsWith("/") && !next.startsWith("//") ? next : "/";
     if (!supabase) return router.replace(safe);
     const err = params.get("error_description");
