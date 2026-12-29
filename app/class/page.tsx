@@ -102,11 +102,12 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
   const [teamErr, setTeamErr] = useState("");
   const myTeam = board.find((b) => b.user_id === userId)?.team ?? cls.team;
   const [cfg, setCfg] = useState<{ lobby: boolean; team_count: number; team_size: number; team_mode: string } | null>(null);
+  const [cfgFailed, setCfgFailed] = useState(false);
   const loadCfg = () =>
     supabase!.from("classes").select("lobby, team_count, team_size, team_mode").eq("id", cls.class_id).single()
-      .then(({ data }) => data && setCfg(data));
-  // 這一場還在分隊（老師開了新的一場）就回到選隊畫面
-  const started = cfg ? !cfg.lobby : !!round;
+      .then(({ data, error }) => (data ? setCfg(data) : error && setCfgFailed(true)));
+  // 這一場還在分隊（老師開了新的一場）就回到選隊畫面；設定還沒讀到前先不要閃出舊題目
+  const started = cfg ? !cfg.lobby : cfgFailed ? !!round : undefined;
 
   // 還沒開始：每 4 秒更新隊伍名單與老師的設定
   useEffect(() => {
@@ -189,7 +190,9 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
         </div>
       </div>
 
-      {!started ? (
+      {started === undefined ? (
+        <div className="card" style={{ textAlign: "center", padding: "48px 20px" }}><p className="mute">載入中…</p></div>
+      ) : !started ? (
         <div className="card">
           {(() => {
             const count = cfg?.team_count ?? 8;
