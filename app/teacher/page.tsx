@@ -9,7 +9,7 @@ import SignInGate from "@/components/SignInGate";
 import { useVillageState } from "@/lib/village";
 
 type Cls = { id: string; name: string; code: string };
-type Settings = { max_members: number; team_count: number; team_size: number; team_mode: "free" | "random"; lobby: boolean };
+type Settings = { max_members: number; team_count: number; team_size: number; team_mode: "free" | "random"; lobby: boolean; team_min?: number };
 
 export default function TeacherPage() {
   const { session, ready } = useSession();
@@ -109,7 +109,7 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
   const [problem, setProblem] = useState<string | null>("讀取中");
   const [cfg, setCfg] = useState<Settings | null>(null);
   const loadCfg = () =>
-    supabase!.from("classes").select("max_members, team_count, team_size, team_mode, lobby").eq("id", cls.id).single()
+    supabase!.from("classes").select("max_members, team_count, team_size, team_mode, lobby, team_min").eq("id", cls.id).single()
       .then(({ data }) => data && setCfg(data as Settings));
   const [podium, setPodium] = useState<{ user_id: string; coins: number }[]>([]);
   const [showLive, setShowLive] = useState(false);
@@ -318,7 +318,7 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
               return (
                 <div key={t} className="team" style={{ ["--tc" as string]: TEAM_COLORS[t] } as React.CSSProperties}>
                   <b>{t === 0 ? "還沒分到隊伍" : TEAM_NAMES[t]}</b>
-                  <span className={mem.length === 1 || (t === 0 && mem.length > 0) ? "warn" : ""}>
+                  <span className={(t > 0 && mem.length > 0 && mem.length < (cfg?.team_min ?? 2)) || (t === 0 && mem.length > 0) ? "warn" : ""}>
                     {mem.length}{t > 0 && cfg ? `/${cfg.team_size}` : ""} 人{t > 0 && mem.length > 0 && <>・<span className="coin">{coinsOf(t)}</span></>}
                   </span>
                   {t > 0 && v && mem.length > 0 && (
@@ -545,6 +545,7 @@ function SessionSettings({ classId, cfg, members, lobby, onSaved }: { classId: s
   const [max, setMax] = useState(cfg.max_members);
   const [teams, setTeams] = useState(cfg.team_count);
   const [size, setSize] = useState(cfg.team_size);
+  const [min, setMin] = useState(cfg.team_min ?? 2);
   const [mode, setMode] = useState<Settings["team_mode"]>(cfg.team_mode);
   const [regroup, setRegroup] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -554,7 +555,7 @@ function SessionSettings({ classId, cfg, members, lobby, onSaved }: { classId: s
   const room = teams * size;
   const save = async (re: boolean) => {
     setErr(""); setMsg(""); setBusy(true);
-    const { error } = await supabase!.rpc("set_class_settings", { p_class: classId, p_max: max, p_teams: teams, p_size: size, p_mode: mode, p_regroup: re });
+    const { error } = await supabase!.rpc("set_class_settings", { p_class: classId, p_max: max, p_teams: teams, p_size: size, p_mode: mode, p_regroup: re, p_min: Math.min(min, size) });
     setBusy(false);
     if (error) return setErr(errText(error));
     setMsg(mode === "random" ? "已套用，學生已隨機分好隊。出第一題時會鎖定隊伍。" : "已套用，學生現在可以選隊伍。出第一題時會鎖定隊伍。");
@@ -581,6 +582,10 @@ function SessionSettings({ classId, cfg, members, lobby, onSaved }: { classId: s
           <span className="row" style={{ gap: 6 }}><input className="input" type="number" inputMode="numeric" min={2} max={30} value={size} onChange={(e) => setSize(clamp(+e.target.value, 2, 30))} /> 人</span>
           <small className={room < members ? "err" : "mute"}>最多可放 {room} 人{room < members ? "，不夠放全班" : ""}</small>
         </label>
+        <label>每隊最少人數
+          <span className="row" style={{ gap: 6 }}><input className="input" type="number" inputMode="numeric" min={1} max={size} value={min} onChange={(e) => setMin(clamp(+e.target.value, 1, size))} /> 人</span>
+          <small className="mute">有人的隊伍要達到這個人數才能開始{min === 1 ? "（1 人適合測試）" : ""}</small>
+        </label>
         <fieldset>
           <legend>分隊方式</legend>
           <label className="radio"><input type="radio" name="tm" checked={mode === "free"} onChange={() => setMode("free")} /> 學生自由選隊</label>
@@ -590,7 +595,7 @@ function SessionSettings({ classId, cfg, members, lobby, onSaved }: { classId: s
       <label className="radio" style={{ marginTop: 10 }}>
         <input type="checkbox" checked={regroup} onChange={(e) => setRegroup(e.target.checked)} /> 重新分隊（所有人先清空隊伍；不勾就保留目前的隊伍）
       </label>
-      <p className="mute" style={{ fontSize: 14, margin: "6px 0 10px" }}>每隊至少要 2 人才能開始。村莊、建築和金幣跟著隊伍編號走，不會因為重新分隊而消失。</p>
+      <p className="mute" style={{ fontSize: 14, margin: "6px 0 10px" }}>村莊、建築和金幣跟著隊伍編號走，不會因為重新分隊而消失。</p>
       <div className="row">
         <button className="btn" onClick={() => save(regroup)} disabled={busy}>套用並開始新的一場</button>
         {lobby && cfg.team_mode === "random" && <button className="btn ghost" onClick={() => save(true)} disabled={busy}>重新隨機分一次</button>}

@@ -101,10 +101,10 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
   const [board, setBoard] = useState<Member[]>([]);
   const [teamErr, setTeamErr] = useState("");
   const myTeam = board.find((b) => b.user_id === userId)?.team ?? cls.team;
-  const [cfg, setCfg] = useState<{ lobby: boolean; team_count: number; team_size: number; team_mode: string } | null>(null);
+  const [cfg, setCfg] = useState<{ lobby: boolean; team_count: number; team_size: number; team_mode: string; team_min?: number } | null>(null);
   const [cfgFailed, setCfgFailed] = useState(false);
   const loadCfg = () =>
-    supabase!.from("classes").select("lobby, team_count, team_size, team_mode").eq("id", cls.class_id).single()
+    supabase!.from("classes").select("lobby, team_count, team_size, team_mode, team_min").eq("id", cls.class_id).single()
       .then(({ data, error }) => (data ? setCfg(data) : error && setCfgFailed(true)));
   // 這一場還在分隊（老師開了新的一場）就回到選隊畫面；設定還沒讀到前先不要閃出舊題目
   const started = cfg ? !cfg.lobby : cfgFailed ? !!round : undefined;
@@ -207,7 +207,7 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
                 <p className="mute" style={{ marginTop: 4 }}>
                   {random
                     ? "這一場由老師隨機分隊，分好就會顯示你在哪一隊。"
-                    : `開始前可以自由換隊。這一場有 ${count} 隊，每隊最多 ${size} 人、至少 2 人，老師才能開始第一題。`}
+                    : `開始前可以自由換隊。這一場有 ${count} 隊，每隊最多 ${size} 人、至少 ${cfg?.team_min ?? 2} 人，老師才能開始第一題。`}
                 </p>
                 <div className="teams">
                   {TEAM_NAMES.slice(1, count + 1).map((nm, i) => {
@@ -218,8 +218,8 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
                       <button key={t} className={`team${myTeam === t ? " mine" : ""}`} style={{ ["--tc" as string]: TEAM_COLORS[t] } as React.CSSProperties}
                         onClick={() => pickTeam(t)} aria-pressed={myTeam === t} disabled={random || full}>
                         <b>{nm}</b>
-                        <span className={mem.length === 1 ? "warn" : ""}>
-                          {mem.length}{cfg ? `/${size}` : ""} 人{full ? "・已滿" : mem.length === 1 ? "・還差 1 人" : ""}
+                        <span className={mem.length > 0 && mem.length < (cfg?.team_min ?? 2) ? "warn" : ""}>
+                          {mem.length}{cfg ? `/${size}` : ""} 人{full ? "・已滿" : mem.length > 0 && mem.length < (cfg?.team_min ?? 2) ? `・還差 ${(cfg?.team_min ?? 2) - mem.length} 人` : ""}
                         </span>
                         <small>{mem.map((m) => m.display_name).join("、") || "還沒有人"}</small>
                       </button>
