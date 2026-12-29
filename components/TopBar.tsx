@@ -1,5 +1,6 @@
 "use client";
 import { stageOf } from "@/lib/titles";
+import { useRole } from "@/lib/supabase";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { supabase, useSession, useProfile, signInWithGoogle } from "@/lib/supabase";
@@ -17,6 +18,7 @@ export default function TopBar() {
   const path = usePathname();
   const { session } = useSession();
   const profile = useProfile(session?.user.id);
+  const role = useRole(session?.user.id);
 
   return (
     <header className="topbar">
@@ -25,7 +27,7 @@ export default function TopBar() {
         教心群島
       </Link>
       <nav aria-label="主選單">
-        {NAV.map((n) => (
+        {NAV.filter((n) => n.href !== "/teacher" || role === "teacher" || role === "unknown").map((n) => (
           <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>
             {n.label}
           </Link>
@@ -34,6 +36,7 @@ export default function TopBar() {
       <div className="right">
         {session && profile ? (
           <>
+            {role === "teacher" && <span className="role-tag">老師</span>}
             <Link href="/me" className="stage-tag" title={`${stageOf(profile.xp).stage}・經驗值 ${profile.xp}`}>{stageOf(profile.xp).title}</Link>
             <span className="coin" aria-label={`金幣 ${profile.coins}`}>{profile.coins}</span>
             {profile.avatar_url ? (

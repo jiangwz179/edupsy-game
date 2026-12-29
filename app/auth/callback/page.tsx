@@ -29,7 +29,9 @@ function Callback() {
     const go = () => {
       if (!done) {
         done = true;
-        router.replace(safe);
+        // 老師從首頁登入，直接帶到老師主控台
+        if (safe === "/") supabase!.rpc("my_role").then(({ data }) => router.replace(data === "teacher" ? "/teacher" : "/"));
+        else router.replace(safe);
       }
     };
     const { data } = supabase.auth.onAuthStateChange((_e, s) => s && go());

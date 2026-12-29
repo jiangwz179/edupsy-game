@@ -77,3 +77,20 @@ export function errText(e: unknown) {
   if (e && typeof e === "object" && "message" in e) return String((e as { message: string }).message);
   return "發生錯誤，請再試一次";
 }
+
+// 老師或學生：看 Google 帳號是否在老師名單上（資料庫還沒更新時視為「未知」，維持原本的畫面）
+export type Role = "teacher" | "student" | "unknown";
+const roleCache = new Map<string, Role>();
+export function useRole(userId: string | undefined): Role | null {
+  const [role, setRole] = useState<Role | null>(userId ? roleCache.get(userId) ?? null : null);
+  useEffect(() => {
+    if (!supabase || !userId) return setRole(null);
+    if (roleCache.has(userId)) return setRole(roleCache.get(userId)!);
+    supabase.rpc("my_role").then(({ data, error }) => {
+      const r: Role = error ? "unknown" : data === "teacher" ? "teacher" : "student";
+      roleCache.set(userId, r);
+      setRole(r);
+    });
+  }, [userId]);
+  return role;
+}

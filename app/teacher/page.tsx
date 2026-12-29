@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { supabase, useSession, errText } from "@/lib/supabase";
+import { supabase, useSession, errText, useRole } from "@/lib/supabase";
 import { useBank, shortNo } from "@/lib/bank";
 import { useLatestRound, useCountdown, fetchStats, fetchBoard, TEAM_NAMES, TEAM_COLORS, type Stats, type Member } from "@/lib/live";
 import QuestionView, { AnswerHeader } from "@/components/QuestionView";
@@ -13,6 +13,7 @@ type Settings = { max_members: number; team_count: number; team_size: number; te
 
 export default function TeacherPage() {
   const { session, ready } = useSession();
+  const role = useRole(session?.user.id);
   const [classes, setClasses] = useState<Cls[]>([]);
   const [current, setCurrent] = useState<Cls | null>(null);
   const [name, setName] = useState("");
@@ -37,6 +38,19 @@ export default function TeacherPage() {
     return (
       <main className="wrap">
         <SignInGate next="/teacher" title="老師主控台" text="建立班級、推送考古題給全班、即時看作答分布，再一起揭曉檢討。" />
+      </main>
+    );
+
+  if (role === null) return <main className="wrap"><p>載入中…</p></main>;
+  if (role === "student")
+    return (
+      <main className="wrap" style={{ maxWidth: 640 }}>
+        <div className="card">
+          <h1 style={{ fontSize: 28 }}>這裡是老師專用</h1>
+          <p>你登入的帳號（{session.user.email}）是<b>學生</b>帳號。</p>
+          <p className="mute">要上課請到「課堂同步戰」輸入老師給的班級代碼。如果你是老師，請請管理的老師在「老師名單」加入你的 Google 帳號，再重新整理這一頁。</p>
+          <a className="btn" href="/class">去課堂同步戰</a>
+        </div>
       </main>
     );
 
@@ -87,7 +101,51 @@ export default function TeacherPage() {
           </div>
         </div>
       )}
+      {role === "teacher" && <TeacherList myEmail={session.user.email || ""} />}
     </main>
+  );
+}
+
+// 老師名單：用 Google 帳號（email）決定誰是老師，不在名單上的都是學生
+function TeacherList({ myEmail }: { myEmail: string }) {
+  const [list, setList] = useState<{ email: string }[]>([]);
+  const [email, setEmail] = useState("");
+  const [err, setErr] = useState("");
+  const load = () => supabase!.rpc("list_teachers").then(({ data }) => setList((data as { email: string }[]) || []));
+  useEffect(() => { load(); }, []);
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr("");
+    const { error } = await supabase!.rpc("add_teacher", { p_email: email });
+    if (error) return setErr(errText(error));
+    setEmail("");
+    load();
+  };
+  const remove = async (em: string) => {
+    if (!window.confirm(`把 ${em} 移出老師名單？移出後這個帳號會變成學生，不能再開班或匯入題目。`)) return;
+    setErr("");
+    const { error } = await supabase!.rpc("remove_teacher", { p_email: em });
+    if (error) return setErr(errText(error));
+    load();
+  };
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <h2 style={{ fontSize: 22 }}>老師名單</h2>
+      <p className="mute" style={{ marginTop: 4 }}>名單上的 Google 帳號登入後是「老師」，可以開班、出題、匯入題目；其他帳號一律是「學生」。</p>
+      <ul style={{ margin: "8px 0", paddingLeft: 20 }}>
+        {list.map((t) => (
+          <li key={t.email} style={{ marginBottom: 4 }}>
+            {t.email}
+            {t.email === myEmail.toLowerCase() ? <span className="mute">（你）</span> : <button className="link-chip" style={{ marginLeft: 8 }} onClick={() => remove(t.email)}>移除</button>}
+          </li>
+        ))}
+      </ul>
+      <form className="row" onSubmit={add}>
+        <input className="input" style={{ flex: "1 1 240px" }} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="新增老師的 Google 帳號，例如 teacher@gmail.com" required />
+        <button className="btn small">加入老師名單</button>
+      </form>
+      {err && <p className="err">{err}</p>}
+    </div>
   );
 }
 
