@@ -5,6 +5,8 @@ import { useBank, shortNo } from "@/lib/bank";
 import { useLatestRound, useCountdown, fetchStats, fetchBoard, TEAM_NAMES, TEAM_COLORS, type Stats, type Member } from "@/lib/live";
 import QuestionView, { AnswerHeader } from "@/components/QuestionView";
 import Distribution from "@/components/Distribution";
+import Scoreboard, { Podium, fetchSessionBoard, type BoardRow } from "@/components/Scoreboard";
+import { useSoundSetting, startMusic, stopMusic, tick, revealSfx } from "@/lib/sound";
 import SignInGate from "@/components/SignInGate";
 import { useVillageState, type LogEntry } from "@/lib/village";
 import dynamic from "next/dynamic";
@@ -179,6 +181,10 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
   const [project, setProject] = useState(false);
   const [mode, setMode] = useState<"home" | "quiz" | "siege">("home");
   const [picking, setPicking] = useState(true);
+  const [boardRows, setBoardRows] = useState<BoardRow[] | null>(null);
+  const [showBoard, setShowBoard] = useState(false);
+  const [podiumOpen, setPodiumOpen] = useState(false);
+  const sound = useSoundSetting(true);
   const [now, setNow] = useState(Date.now());
   const { state: village } = useVillageState(cls.id);
   const [used, setUsed] = useState<string[]>([]);
@@ -289,6 +295,31 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
     } else setPodium([]);
   }, [round?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 揭曉後抓這一場的排行榜
+  useEffect(() => {
+    setShowBoard(false);
+    if (round?.status === "revealed") fetchSessionBoard(cls.id).then(setBoardRows);
+  }, [round?.id, round?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 作答音樂：在題目畫面、作答中才播；剩 5 秒換成緊張版並滴答；揭曉時收尾
+  const onQuiz = mode === "quiz" && !picking;
+  const isOpenNow = round?.status === "open" && left > 0;
+  const tense = isOpenNow && left <= 5;
+  useEffect(() => {
+    if (!sound.on || !onQuiz || !isOpenNow) { stopMusic(); return; }
+    startMusic(tense);
+    return () => stopMusic();
+  }, [sound.on, onQuiz, isOpenNow, tense, round?.id]);
+  useEffect(() => {
+    if (sound.on && onQuiz && isOpenNow && left <= 5) tick(left <= 1);
+  }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prevStatus = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (prevStatus.current === "open" && round?.status === "revealed" && sound.on && onQuiz) revealSfx();
+    prevStatus.current = round?.status;
+  }, [round?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => stopMusic(), []);
+
   const pool = useMemo(() => (bank ? bank.questions.filter((x) => x.t !== "a") : []), [bank]);
 
   const open = async (qid: string) => {
@@ -353,6 +384,7 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
         <span className="mute">班級代碼</span>
         <span style={{ font: "34px/1 var(--head)", letterSpacing: ".18em", background: "var(--paper)", padding: "6px 14px", borderRadius: 12, border: "1px solid var(--line)" }}>{cls.code}</span>
         <span className="chip">{board.length} 人已加入</span>
+        <button className="pill" aria-pressed={sound.on} onClick={sound.toggle} title="作答音樂與音效">{sound.on ? "🔊 音效" : "🔇 靜音"}</button>
         <button className="pill" aria-pressed={project} onClick={toggleProject}>{project ? "離開投影（Esc）" : "投影模式"}</button>
         {!project && <a className="pill" href={`/teacher/data?class=${cls.id}`}>數據與成績</a>}
         {!project && <a className="pill" href="/teacher/import">匯入題目</a>}
@@ -465,6 +497,10 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
               已作答 <b>{stats?.answered ?? 0}</b> / {stats?.members ?? board.length}
             </span>
           </div>
+          {showBoard && round.status === "revealed" ? (
+            <Scoreboard rows={boardRows || []} big={project} />
+          ) : (
+          <>
           {round.status === "revealed" && <AnswerHeader q={q} />}
           <QuestionView bank={bank} q={q} chosen={[]} revealed={round.status === "revealed"} big={project} tiles={round.status === "open"} disabled />
           {stats && (round.status === "revealed" || showLive) && (
@@ -485,7 +521,9 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
               )}
             </div>
           )}
-          {round.status === "revealed" && podium.length > 0 && (
+          </>
+          )}
+          {!showBoard && round.status === "revealed" && podium.length > 0 && (
             <div style={{ marginTop: 20 }}>
               <h3 style={{ fontSize: 20, marginBottom: 8 }}>本題最快答對</h3>
               <div className="podium">
@@ -516,6 +554,12 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
                 <button className="btn" onClick={openNext} disabled={busy}>照簡報順序出下一題</button>
                 <button className="btn sea" onClick={openRandom} disabled={busy}>隨機出一題</button>
                 <button className="btn ghost" onClick={() => setPicking(true)}>自己選題</button>
+                {boardRows && (
+                  <button className="btn gold" onClick={() => setShowBoard((v) => !v)}>{showBoard ? "回到解析" : "🏅 看排行榜"}</button>
+                )}
+                {boardRows && boardRows.some((r) => r.points > 0) && (
+                  <button className="btn ghost" onClick={() => setPodiumOpen(true)}>🏆 頒獎台</button>
+                )}
               </>
             )}
           </div>
@@ -523,6 +567,7 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
         </div>
       )}
 
+      {podiumOpen && boardRows && <Podium rows={boardRows} sound={sound.on} onClose={() => setPodiumOpen(false)} />}
       {!showQuestion && (
         <div className="card">
           <div className="row" style={{ justifyContent: "space-between" }}>

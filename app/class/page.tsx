@@ -5,6 +5,8 @@ import { useBank, LETTERS } from "@/lib/bank";
 import { useLatestRound, useCountdown, fetchStats, fetchBoard, TEAM_NAMES, TEAM_COLORS, type Stats, type Member } from "@/lib/live";
 import QuestionView, { AnswerHeader } from "@/components/QuestionView";
 import Distribution from "@/components/Distribution";
+import { fetchSessionBoard, type BoardRow } from "@/components/Scoreboard";
+import { useSoundSetting, soundOn, correctSfx, wrongSfx } from "@/lib/sound";
 import SignInGate from "@/components/SignInGate";
 
 type MyClass = { class_id: string; seat_no: number; team: number; name: string; code: string };
@@ -97,7 +99,10 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
   const [submitted, setSubmitted] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
-  const [mine, setMine] = useState<{ is_correct: boolean; coins: number; choice: number[] } | null>(null);
+  const [mine, setMine] = useState<{ is_correct: boolean; coins: number; choice: number[]; points?: number; streak?: number } | null>(null);
+  const [me, setMe] = useState<BoardRow | null>(null);
+  const [boardSize, setBoardSize] = useState(0);
+  const sound = useSoundSetting(false);
   const [board, setBoard] = useState<Member[]>([]);
   const [teamErr, setTeamErr] = useState("");
   const myTeam = board.find((b) => b.user_id === userId)?.team ?? cls.team;
@@ -132,6 +137,7 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
     setErr("");
     setStats(null);
     setMine(null);
+    setMe(null);
     const saved = round ? Number(sessionStorage.getItem(`edpsy-sub-${round.id}`)) : 0;
     setSubmitted(saved ? round!.id : null);
   }, [round?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -142,11 +148,24 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
     fetchStats(round.id).then(setStats);
     supabase!
       .from("responses")
-      .select("is_correct, coins, choice")
+      .select("is_correct, coins, choice, points, streak")
       .eq("round_id", round.id)
       .eq("user_id", userId)
       .maybeSingle()
-      .then(({ data }) => setMine(data));
+      .then(({ data, error }) => {
+        if (error) {
+          // 資料庫還沒更新（沒有 points 欄位）時退回舊的欄位
+          supabase!.from("responses").select("is_correct, coins, choice").eq("round_id", round.id).eq("user_id", userId).maybeSingle().then(({ data: d }) => setMine(d));
+          return;
+        }
+        setMine(data);
+        if (soundOn() && sound.on) (data ? (data.is_correct ? correctSfx : wrongSfx) : wrongSfx)();
+      });
+    fetchSessionBoard(cls.class_id).then((rows) => {
+      if (!rows) return;
+      setBoardSize(rows.length);
+      setMe(rows.find((r) => r.user_id === userId) || null);
+    });
     fetchBoard(cls.class_id).then(setBoard);
     refreshProfile();
   }, [round?.id, round?.status]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -185,6 +204,7 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
         </div>
         <div className="row">
           {!online && <span className="chip" style={{ background: "#fff3d6" }}>重新連線中…</span>}
+          <button className="pill small-pill" aria-pressed={sound.on} onClick={sound.toggle} title="答對答錯音效">{sound.on ? "🔊" : "🔇"}</button>
           <span className="coin" style={{ fontSize: 20 }}>{profile?.coins ?? 0}</span>
           <button className="btn ghost small" onClick={() => { localStorage.removeItem("edpsy-class"); onLeave(); }}>換班級</button>
         </div>
@@ -280,9 +300,19 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
               {mine.is_correct ? "答對了！" : "這題答錯了"}
               <span className="coin" style={{ marginLeft: 12, fontSize: 18 }}>{mine.coins >= 0 ? `+${mine.coins}` : mine.coins}</span>
             </p>
-          ) : (
-            <p className="verdict" style={{ marginTop: 0 }}>這題你沒有作答</p>
+          ) : null}
+          {me && (
+            <div className="my-rank">
+              <span className="big">第 {me.rank} 名<small> / {boardSize} 人</small></span>
+              <span>
+                {mine?.points ? <b className="gain">+{mine.points.toLocaleString()} 分</b> : <b className="mute">+0 分</b>}
+                {(mine?.streak ?? 0) >= 2 && <b className="streak">🔥 連對 {mine!.streak}</b>}
+                {me.prev_rank > me.rank && <b className="up">▲ 上升 {me.prev_rank - me.rank} 名</b>}
+              </span>
+              <small className="mute">這一場總分 {me.points.toLocaleString()}・越快答對分數越高，連續答對有加成</small>
+            </div>
           )}
+          {!mine && <p className="verdict" style={{ marginTop: 0 }}>這題你沒有作答</p>}
           {stats && (
             <>
               <h3 style={{ fontSize: 18, margin: "8px 0" }}>全班作答分布（{stats.answered}/{stats.members} 人作答，答對率 {stats.answered ? Math.round((stats.correct / stats.answered) * 100) : 0}%）</h3>
