@@ -101,14 +101,20 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
   const [board, setBoard] = useState<Member[]>([]);
   const [teamErr, setTeamErr] = useState("");
   const myTeam = board.find((b) => b.user_id === userId)?.team ?? cls.team;
-  const started = !!round;
+  const [cfg, setCfg] = useState<{ lobby: boolean; team_count: number; team_size: number; team_mode: string } | null>(null);
+  const loadCfg = () =>
+    supabase!.from("classes").select("lobby, team_count, team_size, team_mode").eq("id", cls.class_id).single()
+      .then(({ data }) => data && setCfg(data));
+  // 這一場還在分隊（老師開了新的一場）就回到選隊畫面
+  const started = cfg ? !cfg.lobby : !!round;
 
-  // 還沒開始：每 4 秒更新隊伍名單
+  // 還沒開始：每 4 秒更新隊伍名單與老師的設定
   useEffect(() => {
+    loadCfg();
     if (started) return;
-    const t = window.setInterval(() => fetchBoard(cls.class_id).then(setBoard), 4000);
+    const t = window.setInterval(() => { fetchBoard(cls.class_id).then(setBoard); loadCfg(); }, 4000);
     return () => window.clearInterval(t);
-  }, [started, cls.class_id]);
+  }, [started, cls.class_id, round?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickTeam = async (team: number) => {
     setTeamErr("");
@@ -185,21 +191,41 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
 
       {!started ? (
         <div className="card">
-          <h2 style={{ fontSize: 26 }}>{myTeam ? `你在${TEAM_NAMES[myTeam]}，等老師開始…` : "先選一個隊伍"}</h2>
-          <p className="mute" style={{ marginTop: 4 }}>開始前可以自由換隊。每個隊伍至少要 2 個人，老師才能開始第一題。</p>
-          <div className="teams">
-            {TEAM_NAMES.slice(1).map((nm, i) => {
-              const t = i + 1;
-              const mem = board.filter((b) => b.team === t);
-              return (
-                <button key={t} className={`team${myTeam === t ? " mine" : ""}`} style={{ ["--tc" as string]: TEAM_COLORS[t] } as React.CSSProperties} onClick={() => pickTeam(t)} aria-pressed={myTeam === t}>
-                  <b>{nm}</b>
-                  <span className={mem.length === 1 ? "warn" : ""}>{mem.length} 人{mem.length === 1 ? "・還差 1 人" : ""}</span>
-                  <small>{mem.map((m) => m.display_name).join("、") || "還沒有人"}</small>
-                </button>
-              );
-            })}
-          </div>
+          {(() => {
+            const count = cfg?.team_count ?? 8;
+            const size = cfg?.team_size ?? 99;
+            const random = cfg?.team_mode === "random";
+            const inTeam = myTeam > 0 && myTeam <= count;
+            return (
+              <>
+                <h2 style={{ fontSize: 26 }}>
+                  {inTeam ? `你在${TEAM_NAMES[myTeam]}，等老師開始…` : random ? "等老師分隊…" : "先選一個隊伍"}
+                </h2>
+                <p className="mute" style={{ marginTop: 4 }}>
+                  {random
+                    ? "這一場由老師隨機分隊，分好就會顯示你在哪一隊。"
+                    : `開始前可以自由換隊。這一場有 ${count} 隊，每隊最多 ${size} 人、至少 2 人，老師才能開始第一題。`}
+                </p>
+                <div className="teams">
+                  {TEAM_NAMES.slice(1, count + 1).map((nm, i) => {
+                    const t = i + 1;
+                    const mem = board.filter((b) => b.team === t);
+                    const full = mem.length >= size && myTeam !== t;
+                    return (
+                      <button key={t} className={`team${myTeam === t ? " mine" : ""}`} style={{ ["--tc" as string]: TEAM_COLORS[t] } as React.CSSProperties}
+                        onClick={() => pickTeam(t)} aria-pressed={myTeam === t} disabled={random || full}>
+                        <b>{nm}</b>
+                        <span className={mem.length === 1 ? "warn" : ""}>
+                          {mem.length}{cfg ? `/${size}` : ""} 人{full ? "・已滿" : mem.length === 1 ? "・還差 1 人" : ""}
+                        </span>
+                        <small>{mem.map((m) => m.display_name).join("、") || "還沒有人"}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            );
+          })()}
           {teamErr && <p className="err">{teamErr}</p>}
         </div>
       ) : !q || !bank ? (

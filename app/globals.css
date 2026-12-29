@@ -292,3 +292,13 @@ body.projecting .wrap { padding-top: 18px; }
 .stage-tag:hover { background: #ffd970; }
 @media (max-width: 560px) { .stage-tag { display: none; } }
 .stage-bar { height: 12px; background: #e6eef0; border-radius: 99px; overflow: hidden; margin-bottom: 6px; } .stage-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3f9bb5, #2c6e8a); border-radius: 99px; }
+
+/* 這一場的設定 */
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-top: 10px; }
+.settings-grid > label, .settings-grid fieldset { display: grid; gap: 6px; font-weight: 700; font-size: 15px; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 0; background: #fff; }
+.settings-grid input[type=number] { width: 90px; }
+.settings-grid small { font-weight: 400; }
+.settings-grid legend { padding: 0 4px; }
+.radio { display: flex; gap: 8px; align-items: center; font-weight: 400; font-size: 15px; cursor: pointer; }
+.radio input { width: 18px; height: 18px; accent-color: var(--coral); }
+.teams button.team:disabled { cursor: not-allowed; opacity: .6; } .teams button.team.mine:disabled { opacity: 1; }

@@ -9,6 +9,7 @@ import SignInGate from "@/components/SignInGate";
 import { useVillageState } from "@/lib/village";
 
 type Cls = { id: string; name: string; code: string };
+type Settings = { max_members: number; team_count: number; team_size: number; team_mode: "free" | "random"; lobby: boolean };
 
 export default function TeacherPage() {
   const { session, ready } = useSession();
@@ -106,6 +107,10 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
   const [unit, setUnit] = useState("");
   const [year, setYear] = useState("");
   const [problem, setProblem] = useState<string | null>("讀取中");
+  const [cfg, setCfg] = useState<Settings | null>(null);
+  const loadCfg = () =>
+    supabase!.from("classes").select("max_members, team_count, team_size, team_mode, lobby").eq("id", cls.id).single()
+      .then(({ data }) => data && setCfg(data as Settings));
   const [podium, setPodium] = useState<{ user_id: string; coins: number }[]>([]);
   const [showLive, setShowLive] = useState(false);
   const [project, setProject] = useState(false);
@@ -180,7 +185,8 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
     if (round?.status === "open") return;
     const load = () => {
       fetchBoard(cls.id).then(setBoard);
-      if (!round) supabase!.rpc("start_problems", { p_class: cls.id }).then(({ data }) => setProblem((data as string) || null));
+      loadCfg();
+      supabase!.rpc("start_problems", { p_class: cls.id }).then(({ data }) => setProblem((data as string) || null));
     };
     load();
     const t = window.setInterval(load, 4000);
@@ -229,9 +235,12 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
     setBusy(false);
     if (error) setErr(errText(error));
     else setPicking(false);
+    loadCfg();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const blocked = round?.status === "open" || (!round && !!problem);
+  const lobby = cfg?.lobby ?? !round;
+  const blocked = round?.status === "open" || (lobby && !!problem);
+  const teamCount = cfg?.team_count ?? 8;
   const yearOf = (examId: string) => bank?.exams.find((e) => e.id === examId)?.year;
   const inUnit = (x: { sec?: number; exam: string }) => (!unit || x.sec === Number(unit)) && (!year || yearOf(x.exam) === Number(year));
   const years = bank ? [...new Set(bank.exams.map((e) => e.year))].sort((a, b) => b - a) : [];
@@ -298,18 +307,19 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="row" style={{ justifyContent: "space-between" }}>
             <h2 style={{ fontSize: 24 }}>全部隊伍</h2>
-            <span className="mute">學生打開網站 →「課堂同步戰」→ Google 登入 → 輸入代碼 <b>{cls.code}</b> 與座號 → 自己選隊伍</span>
+            <span className="mute">學生打開網站 →「課堂同步戰」→ Google 登入 → 輸入代碼 <b>{cls.code}</b> 與座號{cfg?.team_mode === "random" ? "，系統自動分隊" : " → 自己選隊伍"}</span>
           </div>
           <div className="teams big-teams">
             {[...TEAM_NAMES.keys()].map((t) => {
-              const mem = board.filter((b) => b.team === t);
+              const mem = board.filter((b) => (t === 0 ? b.team === 0 || b.team > teamCount : b.team === t));
+              if (t > teamCount) return null;
               if (t === 0 && mem.length === 0) return null;
               const v = vil(t);
               return (
                 <div key={t} className="team" style={{ ["--tc" as string]: TEAM_COLORS[t] } as React.CSSProperties}>
-                  <b>{TEAM_NAMES[t]}</b>
+                  <b>{t === 0 ? "還沒分到隊伍" : TEAM_NAMES[t]}</b>
                   <span className={mem.length === 1 || (t === 0 && mem.length > 0) ? "warn" : ""}>
-                    {mem.length} 人{t > 0 && mem.length > 0 && <>・<span className="coin">{coinsOf(t)}</span></>}
+                    {mem.length}{t > 0 && cfg ? `/${cfg.team_size}` : ""} 人{t > 0 && mem.length > 0 && <>・<span className="coin">{coinsOf(t)}</span></>}
                   </span>
                   {t > 0 && v && mem.length > 0 && (
                     <span>村莊 {v.hp}/{v.max_hp}・{v.points} 分・建築 {v.levels.reduce((a, b) => a + b, 0)} 級</span>
@@ -319,8 +329,9 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
               );
             })}
           </div>
-          {!round && problem && problem !== "讀取中" && <p className="notice" style={{ marginTop: 14 }}>還不能開始出題：{problem}</p>}
+          {lobby && problem && problem !== "讀取中" && <p className="notice" style={{ marginTop: 14 }}>還不能開始出題：{problem}</p>}
         </div>
+        {cfg && <SessionSettings classId={cls.id} cfg={cfg} members={board.length} lobby={lobby} onSaved={() => { loadCfg(); fetchBoard(cls.id).then(setBoard); }} />}
         <div className="mode-pick">
           <button className="mode-btn" onClick={() => { setMode("quiz"); setPicking(!round || round.status === "revealed"); }}>
             <b>出題</b>
@@ -454,7 +465,7 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
             <h2 style={{ fontSize: 22 }}>選題目</h2>
             {round && q && <button className="btn ghost small" onClick={() => setPicking(false)}>回到上一題的結果</button>}
           </div>
-          {!round && problem && problem !== "讀取中" && <p className="notice">還不能開始：{problem}（回「全部隊伍」看各隊人數）</p>}
+          {lobby && problem && problem !== "讀取中" && <p className="notice">還不能開始：{problem}（回「全部隊伍」看各隊人數）</p>}
           <div className="row" style={{ margin: "10px 0" }}>
             <select className="input" style={{ width: "auto", flex: "1 1 130px" }} value={year} onChange={(e) => setYear(e.target.value)} aria-label="考古題年度">
               <option value="">全部年度</option>
@@ -525,6 +536,67 @@ function SiegeCard({ classId }: { classId: string }) {
         ))}
         {ranking.length === 0 && <li className="mute">學生選好隊伍後就會出現。</li>}
       </ol>
+    </div>
+  );
+}
+
+// 這一場的設定：班級人數上限、隊伍數、每隊上限、分隊方式；每次開新的一場都可以改
+function SessionSettings({ classId, cfg, members, lobby, onSaved }: { classId: string; cfg: Settings; members: number; lobby: boolean; onSaved: () => void }) {
+  const [max, setMax] = useState(cfg.max_members);
+  const [teams, setTeams] = useState(cfg.team_count);
+  const [size, setSize] = useState(cfg.team_size);
+  const [mode, setMode] = useState<Settings["team_mode"]>(cfg.team_mode);
+  const [regroup, setRegroup] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, Math.round(v) || a));
+  const room = teams * size;
+  const save = async (re: boolean) => {
+    setErr(""); setMsg(""); setBusy(true);
+    const { error } = await supabase!.rpc("set_class_settings", { p_class: classId, p_max: max, p_teams: teams, p_size: size, p_mode: mode, p_regroup: re });
+    setBusy(false);
+    if (error) return setErr(errText(error));
+    setMsg(mode === "random" ? "已套用，學生已隨機分好隊。出第一題時會鎖定隊伍。" : "已套用，學生現在可以選隊伍。出第一題時會鎖定隊伍。");
+    onSaved();
+  };
+  return (
+    <div className="card" style={{ marginBottom: 16 }}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h2 style={{ fontSize: 22 }}>這一場的設定</h2>
+        <span className="chip" style={{ background: lobby ? "#fff3d6" : "var(--good-bg)" }}>
+          {lobby ? "分隊中：出第一題後鎖定" : "這一場進行中：隊伍已鎖定"}
+        </span>
+      </div>
+      <div className="settings-grid">
+        <label>班級人數上限
+          <span className="row" style={{ gap: 6 }}><input className="input" type="number" inputMode="numeric" min={1} max={200} value={max} onChange={(e) => setMax(clamp(+e.target.value, 1, 200))} /> 人</span>
+          <small className="mute">目前 {members} 人</small>
+        </label>
+        <label>隊伍數
+          <span className="row" style={{ gap: 6 }}><input className="input" type="number" inputMode="numeric" min={2} max={8} value={teams} onChange={(e) => setTeams(clamp(+e.target.value, 2, 8))} /> 隊</span>
+          <small className="mute">{TEAM_NAMES.slice(1, teams + 1).join("、")}</small>
+        </label>
+        <label>每隊人數上限
+          <span className="row" style={{ gap: 6 }}><input className="input" type="number" inputMode="numeric" min={2} max={30} value={size} onChange={(e) => setSize(clamp(+e.target.value, 2, 30))} /> 人</span>
+          <small className={room < members ? "err" : "mute"}>最多可放 {room} 人{room < members ? "，不夠放全班" : ""}</small>
+        </label>
+        <fieldset>
+          <legend>分隊方式</legend>
+          <label className="radio"><input type="radio" name="tm" checked={mode === "free"} onChange={() => setMode("free")} /> 學生自由選隊</label>
+          <label className="radio"><input type="radio" name="tm" checked={mode === "random"} onChange={() => setMode("random")} /> 老師隨機分配（平均分到各隊）</label>
+        </fieldset>
+      </div>
+      <label className="radio" style={{ marginTop: 10 }}>
+        <input type="checkbox" checked={regroup} onChange={(e) => setRegroup(e.target.checked)} /> 重新分隊（所有人先清空隊伍；不勾就保留目前的隊伍）
+      </label>
+      <p className="mute" style={{ fontSize: 14, margin: "6px 0 10px" }}>每隊至少要 2 人才能開始。村莊、建築和金幣跟著隊伍編號走，不會因為重新分隊而消失。</p>
+      <div className="row">
+        <button className="btn" onClick={() => save(regroup)} disabled={busy}>套用並開始新的一場</button>
+        {lobby && cfg.team_mode === "random" && <button className="btn ghost" onClick={() => save(true)} disabled={busy}>重新隨機分一次</button>}
+      </div>
+      {msg && <p className="notice" style={{ marginTop: 10 }}>{msg}</p>}
+      {err && <p className="err">{err}</p>}
     </div>
   );
 }
