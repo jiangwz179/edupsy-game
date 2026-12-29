@@ -340,3 +340,12 @@ body.projecting .wrap { padding-top: 18px; }
 .fx-num.upgrade { color: #b07d10; font-size: 22px; }
 @keyframes fxUp { 0% { opacity: 0; transform: translateY(10px) scale(.6); } 15% { opacity: 1; transform: translateY(0) scale(1.15); } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-40px); } }
 @media (max-width: 760px) { .battle, .battle.big { grid-template-columns: 1fr; height: auto; } .battle-map { height: 360px; } }
+
+/* 各年度弱點分析 */
+.weak-years { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.weak-year { display: grid; gap: 4px; text-align: left; border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; background: #fff; cursor: pointer; font: inherit; }
+.weak-year.on { border-color: var(--coral); box-shadow: 0 0 0 3px rgba(239,111,83,.18); }
+.weak-year ol { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
+.dtable.heat td, .dtable.heat th { text-align: center; white-space: nowrap; }
+.dtable.heat td:first-child, .dtable.heat th:first-child { text-align: left; }
+.dtable.heat .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }

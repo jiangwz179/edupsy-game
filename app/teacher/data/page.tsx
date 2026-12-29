@@ -38,7 +38,8 @@ function DataPage() {
   const [stats, setStats] = useState<Stat[]>([]);
   const [report, setReport] = useState<Row[]>([]);
   const [err, setErr] = useState("");
-  const [tab, setTab] = useState<"q" | "s">("q");
+  const [tab, setTab] = useState<"w" | "q" | "s">("w");
+  const [wy, setWy] = useState<number | 0>(0);
 
   useEffect(() => {
     if (!supabase || !session) return;
@@ -71,6 +72,33 @@ function DataPage() {
       .filter((r) => r.q)
       .sort((a, b) => b.rate - a.rate || b.tries - a.tries);
   }, [stats, bank]);
+
+  // 弱點分析：年度 × 理論的答錯率
+  const years = useMemo(() => (bank ? [...new Set(bank.exams.map((e) => e.year))].sort((a, b) => b - a) : []), [bank]);
+  const weak = useMemo(() => {
+    if (!bank) return { cells: new Map<string, { tries: number; wrong: number }>(), theories: [] as { id: string; name: string; ch: number; color: string }[] };
+    const yearOf = (exam: string) => bank.exams.find((e) => e.id === exam)?.year || 0;
+    const cells = new Map<string, { tries: number; wrong: number }>();
+    const add = (k: string, tries: number, wrong: number) => {
+      const c = cells.get(k) || { tries: 0, wrong: 0 };
+      cells.set(k, { tries: c.tries + tries, wrong: c.wrong + wrong });
+    };
+    for (const r of rows) {
+      const y = yearOf(r.q!.exam);
+      add(`${y}|${r.q!.th}`, r.tries, r.wrong);
+      add(`0|${r.q!.th}`, r.tries, r.wrong);
+      add(`${y}|*`, r.tries, r.wrong);
+      add(`0|*`, r.tries, r.wrong);
+    }
+    const theories = bank.meta.chapters.flatMap((c) => c.theories.map((t) => ({ id: t.id, name: t.name, ch: c.id, color: c.color })))
+      .filter((t) => cells.has(`0|${t.id}`));
+    return { cells, theories };
+  }, [rows, bank]);
+  const cell = (y: number, th: string) => {
+    const c = weak.cells.get(`${y}|${th}`);
+    return c && c.tries ? { rate: c.wrong / c.tries, ...c } : null;
+  };
+  const heat = (rate: number) => (rate >= 0.4 ? "#f6c9bf" : rate >= 0.2 ? "#fbe3a8" : "#cfe9d6");
 
   if (!ready) return <main className="wrap"><p>載入中…</p></main>;
   if (!supabase || !session) return <main className="wrap"><SignInGate next="/teacher/data" title="數據與成績" text="看各題答錯率、學生成績，並匯出成 Excel。" /></main>;
@@ -106,11 +134,63 @@ function DataPage() {
       </div>
       {err && <p className="notice">讀不到資料：{err}。請確認已在 Supabase 執行 migrations_004_teacher.sql。</p>}
       <div className="seg" role="tablist" style={{ display: "inline-flex", marginBottom: 14 }}>
+        <button className="tog" role="tab" aria-pressed={tab === "w"} onClick={() => setTab("w")}>各年度弱點分析</button>
         <button className="tog" role="tab" aria-pressed={tab === "q"} onClick={() => setTab("q")}>各題答錯率</button>
         <button className="tog" role="tab" aria-pressed={tab === "s"} onClick={() => setTab("s")}>學生成績</button>
       </div>
 
-      {tab === "q" ? (
+      {tab === "w" ? (
+        <div className="card">
+          <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
+            <p className="mute" style={{ margin: 0 }}>全班在每一年度考古題、每一個理論的答錯率（課堂同步戰＋自學合計）。紅色答錯率 40% 以上、黃色 20～39%、綠色低於 20%。</p>
+            <button className="btn small" disabled={!weak.theories.length} onClick={() =>
+              downloadCsv(`${clsName}-各年度弱點分析.csv`, [
+                ["章", "理論", "全部年度", ...years.map((y) => `${y} 年`)],
+                ...weak.theories.map((t) => [t.ch, t.name, ...[0, ...years].map((y) => { const c = cell(y, t.id); return c ? `${Math.round(c.rate * 100)}%（${c.wrong}/${c.tries}）` : ""; })]),
+              ])}>匯出 Excel（CSV）</button>
+          </div>
+          {weak.theories.length === 0 ? <p className="mute">還沒有作答紀錄。學生在課堂同步戰或自學道場作答後，這裡就會出現分析。</p> : (
+            <>
+              <h3 style={{ fontSize: 18, margin: "14px 0 8px" }}>每年最弱的三個理論</h3>
+              <div className="weak-years">
+                {[0, ...years].map((y) => {
+                  const top = weak.theories.map((t) => ({ t, c: cell(y, t.id) })).filter((x) => x.c && x.c.tries >= 1).sort((a, b) => b.c!.rate - a.c!.rate || b.c!.tries - a.c!.tries).slice(0, 3);
+                  const all = cell(y, "*");
+                  return (
+                    <button key={y} className={`weak-year${wy === y ? " on" : ""}`} onClick={() => setWy(y)}>
+                      <b>{y ? `${y} 年` : "全部年度"}</b>
+                      <small className="mute">{all ? `答錯率 ${Math.round(all.rate * 100)}%・作答 ${all.tries} 次` : "還沒有人作答"}</small>
+                      <ol>{top.map(({ t, c }) => <li key={t.id}>{t.name} <b style={{ color: c!.rate >= 0.4 ? "var(--bad)" : "inherit" }}>{Math.round(c!.rate * 100)}%</b></li>)}</ol>
+                    </button>
+                  );
+                })}
+              </div>
+              <h3 style={{ fontSize: 18, margin: "18px 0 8px" }}>年度 × 理論答錯率</h3>
+              <div className="tablewrap">
+                <table className="dtable heat">
+                  <thead><tr><th>理論</th><th>全部</th>{years.map((y) => <th key={y}>{y}</th>)}</tr></thead>
+                  <tbody>
+                    {[...weak.theories].sort((a, b) => (cell(wy, b.id)?.rate ?? -1) - (cell(wy, a.id)?.rate ?? -1)).map((t) => (
+                      <tr key={t.id}>
+                        <td><span className="dot" style={{ background: t.color }} />第 {t.ch} 章・{t.name}</td>
+                        {[0, ...years].map((y) => {
+                          const c = cell(y, t.id);
+                          return (
+                            <td key={y} style={{ background: c ? heat(c.rate) : undefined, outline: y === wy ? "2px solid var(--ink)" : undefined }} title={c ? `答錯 ${c.wrong} / 作答 ${c.tries}` : "這一年沒有這個理論的題目被作答"}>
+                              {c ? <><b>{Math.round(c.rate * 100)}%</b><small className="mute"> {c.tries} 次</small></> : <span className="mute">—</span>}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mute" style={{ fontSize: 13 }}>點上面的年度卡片，表格會依那一年的答錯率排序。「—」代表那一年沒有這個理論的題目，或還沒有人作答。作答次數少時答錯率僅供參考。</p>
+            </>
+          )}
+        </div>
+      ) : tab === "q" ? (
         <div className="card">
           <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
             <p className="mute" style={{ margin: 0 }}>合計課堂同步戰與這班學生的自學紀錄，答錯率高的排前面，適合挑來上課檢討。</p>
