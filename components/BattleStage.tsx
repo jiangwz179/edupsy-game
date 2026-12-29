@@ -129,7 +129,7 @@ function Effect({ fx, now }: { fx: Fx; now: () => number }) {
         </group>
       )}
       {hitShown && (
-        <Html position={[to.x, 5.2, to.z]} center zIndexRange={[60, 50]} style={{ pointerEvents: "none" }}>
+        <Html position={[to.x, 6.4, to.z]} center zIndexRange={[60, 50]} style={{ pointerEvents: "none" }}>
           <div className={`fx-num ${fx.kind}${fx.kind === "attack" && fx.amount === 0 ? " miss" : ""}`}>{fx.label}</div>
         </Html>
       )}
@@ -179,7 +179,7 @@ export default function BattleStage({ villages, fx, myTeam }: { villages: Villag
       shielded: !!v.shield_until && new Date(v.shield_until).getTime() > now,
     }));
   return (
-    <Canvas dpr={[1, 2]} camera={{ position: [0, 46, 40], fov: 42, near: 0.5, far: 400 }} gl={{ antialias: true, alpha: true }}>
+    <Canvas dpr={[1, 2]} camera={{ position: [0, 50, 36], fov: 46, near: 0.5, far: 400 }} onCreated={({ camera }) => camera.lookAt(0, 0, 2)} gl={{ antialias: true, alpha: true }}>
       <fog attach="fog" args={["#cdeaf0", 80, 190]} />
       <hemisphereLight args={["#f4fbff", "#e8cfa0", 1.1]} />
       <ambientLight intensity={0.3} />
@@ -187,7 +187,7 @@ export default function BattleStage({ villages, fx, myTeam }: { villages: Villag
       <Html position={[0, -50, 0]} style={{ display: "none" }}><span /></Html>
       <Ocean />
       <Hub />
-      <TeamIslands teams={teams} onPick={() => {}} />
+      <TeamIslands teams={teams} onPick={() => {}} labelFactor={52} />
       {/* 沒人的隊伍島淡淡畫出位置 */}
       {Array.from({ length: 8 }, (_, i) => i + 1)
         .filter((t) => !teams.some((x) => x.team === t))

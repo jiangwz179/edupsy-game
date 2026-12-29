@@ -71,7 +71,7 @@ function Buildings({ levels, color }: { levels: number[]; color: string }) {
   );
 }
 
-export default function TeamIslands({ teams, onPick }: { teams: TeamIslandData[]; onPick: (team: number) => void }) {
+export default function TeamIslands({ teams, onPick, labelFactor = 26 }: { teams: TeamIslandData[]; onPick: (team: number) => void; labelFactor?: number }) {
   const list = useMemo(() => teams.filter((t) => t.team >= 1 && t.team <= 8), [teams]);
   return (
     <>
@@ -112,7 +112,7 @@ export default function TeamIslands({ teams, onPick }: { teams: TeamIslandData[]
                 <meshStandardMaterial color="#9ad0ec" transparent opacity={0.18} />
               </mesh>
             )}
-            <Html position={[0, 3.6, 0]} center distanceFactor={26} zIndexRange={[30, 11]} style={{ pointerEvents: "none" }}>
+            <Html position={[0, 3.6, 0]} center distanceFactor={labelFactor} zIndexRange={[30, 11]} style={{ pointerEvents: "none" }}>
               <div className={`team-tag${t.mine ? " mine" : ""}`} style={{ ["--tc" as string]: c } as React.CSSProperties}>
                 <b>{TEAM_NAMES[t.team]}{t.mine ? "（我）" : ""}{t.shielded ? " 🛡" : ""}</b>
                 <span className="mini-hp"><i style={{ width: `${pct}%`, background: pct <= 25 ? "#c2412d" : "#2f8f5b" }} /></span>

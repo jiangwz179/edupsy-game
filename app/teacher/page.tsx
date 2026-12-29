@@ -731,6 +731,7 @@ function BattleBoard({ classId, project }: { classId: string; project: boolean }
 
   return (
     <div className={`battle${project ? " big" : ""}`}>
+      <div className="battle-map">
       <BattleStage villages={state.villages} fx={fx} />
       <div className="battle-top">
         {left > 0 ? (
@@ -739,6 +740,7 @@ function BattleBoard({ classId, project }: { classId: string; project: boolean }
           <div className="battle-title">戰況大螢幕<small>學生攻擊、修復時會即時出現動畫</small></div>
         )}
         <button className="btn small ghost" onClick={demo}>播放示範動畫</button>
+      </div>
       </div>
       <aside className="battle-side">
         <h3>本季排行</h3>
