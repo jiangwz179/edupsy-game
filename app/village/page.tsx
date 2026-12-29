@@ -117,7 +117,7 @@ function VillagePage() {
         <div>
           <h1 style={{ fontSize: "clamp(28px, 4vw, 36px)" }}>村莊攻防</h1>
           <span className="mute" style={{ fontSize: 14 }}>
-            {cls.name}・{state.my_team ? `你是${TEAM_NAMES[state.my_team]}` : cls.teacher ? "老師" : "還沒選隊伍"}・今天攻擊 {state.today.attacks}/{state.today.attack_cap}・修復 {state.today.repairs}/10
+            {cls.name}・{state.my_team ? `你是${TEAM_NAMES[state.my_team]}` : cls.teacher ? "老師" : "還沒選隊伍"}・今天攻擊 {state.today.attacks}/{state.today.attack_cap}・修復 {state.today.repairs}/{10 + (state.skills.find((x) => x.id === "practical")?.unlocked ? 3 : 0)}
             {state.today.streak > 1 && `・連續答對 ${state.today.streak}`}
           </span>
         </div>
@@ -191,7 +191,7 @@ function VillagePage() {
           )}
 
           <div className="card" style={{ marginBottom: 16 }}>
-            <h2 className="vh">理論技能<small>該理論的考古題答對過一半就解鎖；攻擊或修復時裝備一個</small></h2>
+            <h2 className="vh">理論技能<small>該理論的考古題答對一半就解鎖（最多只要 3 題）；攻擊或修復時裝備一個</small></h2>
             {(["attack", "repair"] as const).map((kind) => (
               <div key={kind} style={{ marginTop: 10 }}>
                 <b style={{ fontSize: 15 }}>{kind === "attack" ? "攻擊時裝備" : "修復時裝備"}</b>
@@ -205,7 +205,7 @@ function VillagePage() {
                       <small>{s.effect}</small>
                       {!s.unlocked && (
                         <small className="prog">
-                          {theoryOf(bank, s.th)?.theory.name}：已答對 {s.progress}/{s.total}，需 {Math.ceil(s.total / 2)} 題・
+                          {theoryOf(bank, s.th)?.theory.name}：已答對 {s.progress}/{s.total}，需 {Math.min(Math.ceil(s.total / 2), 3)} 題・
                           <Link href={`/study?th=${s.th}`}>去練</Link>
                         </small>
                       )}
@@ -217,7 +217,7 @@ function VillagePage() {
             {state.skills.filter((s) => s.kind === "passive").map((s) => (
               <p key={s.id} style={{ fontSize: 14, marginBottom: 0 }}>
                 {s.unlocked ? "✅" : "🔒"} <b>{s.name}</b>（被動）：{s.effect}
-                {!s.unlocked && <span className="mute">（已答對 {s.progress}/{s.total}）</span>}
+                {!s.unlocked && <span className="mute">（{theoryOf(bank, s.th)?.theory.name}：已答對 {s.progress}，需 {Math.min(Math.ceil(s.total / 2), 3)} 題）</span>}
               </p>
             ))}
           </div>

@@ -286,3 +286,9 @@ button.team:hover { border-color: var(--tc); }
 body.projecting header.top, body.projecting > header, body.projecting .topbar { display: none; }
 body.projecting { font-size: 20px; }
 body.projecting .wrap { padding-top: 18px; }
+
+/* 艾瑞克森稱號 */
+.stage-tag { font-size: 13px; font-weight: 700; color: #1d3b4f; background: #ffe7a8; border-radius: 999px; padding: 3px 10px; text-decoration: none; white-space: nowrap; }
+.stage-tag:hover { background: #ffd970; }
+@media (max-width: 560px) { .stage-tag { display: none; } }
+.stage-bar { height: 12px; background: #e6eef0; border-radius: 99px; overflow: hidden; margin-bottom: 6px; } .stage-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3f9bb5, #2c6e8a); border-radius: 99px; }

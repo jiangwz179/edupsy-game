@@ -1,4 +1,5 @@
 "use client";
+import { stageOf } from "@/lib/titles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { supabase, useSession, useProfile, signInWithGoogle } from "@/lib/supabase";
@@ -33,6 +34,7 @@ export default function TopBar() {
       <div className="right">
         {session && profile ? (
           <>
+            <Link href="/me" className="stage-tag" title={`${stageOf(profile.xp).stage}・經驗值 ${profile.xp}`}>{stageOf(profile.xp).title}</Link>
             <span className="coin" aria-label={`金幣 ${profile.coins}`}>{profile.coins}</span>
             {profile.avatar_url ? (
               // eslint-disable-next-line @next/next/no-img-element

@@ -1,9 +1,10 @@
 "use client";
+import { stageOf } from "@/lib/titles";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useBank, examLabel, LETTERS, type Question } from "@/lib/bank";
 import { useProgress } from "@/lib/progress";
-import { useSession, supabase, signInWithGoogle } from "@/lib/supabase";
+import { useSession, supabase, signInWithGoogle, useProfile } from "@/lib/supabase";
 
 type TheoryStat = {
   id: string;
@@ -23,6 +24,7 @@ export default function MePage() {
   const bank = useBank();
   const { session } = useSession();
   const { map } = useProgress(session?.user.id);
+  const profile = useProfile(session?.user.id);
   const [open, setOpen] = useState<string | null>(null);
 
   const stats: TheoryStat[] = useMemo(() => {
@@ -77,6 +79,26 @@ export default function MePage() {
           <>　<button className="link-chip" onClick={() => signInWithGoogle("/me")}>登入讓紀錄跟著帳號走</button></>
         )}
       </p>
+
+      {profile && (() => {
+        const st = stageOf(profile.xp);
+        return (
+          <div className="card stage-card" style={{ marginBottom: 16 }}>
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <div>
+                <small className="mute">艾瑞克森發展階段 {st.index + 1}／8・{st.stage}</small>
+                <h2 style={{ fontSize: 26, margin: "2px 0" }}>{st.title}</h2>
+              </div>
+              <span className="chip">經驗值 {profile.xp}</span>
+            </div>
+            <p style={{ margin: "6px 0 10px" }}>這個階段的課題：{st.crisis}</p>
+            <div className="stage-bar"><i style={{ width: `${Math.round(st.pct * 100)}%` }} /></div>
+            <small className="mute">
+              {st.next ? `再 ${st.toNext} 經驗值升到「${st.next.title}」（${st.next.stage}）。自學答對、課堂同步戰、攻防答題都會加經驗值。` : "已經走完八個階段！"}
+            </small>
+          </div>
+        );
+      })()}
 
       {totalDone === 0 ? (
         <div className="card">
