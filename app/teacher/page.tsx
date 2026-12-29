@@ -6,7 +6,12 @@ import { useLatestRound, useCountdown, fetchStats, fetchBoard, TEAM_NAMES, TEAM_
 import QuestionView, { AnswerHeader } from "@/components/QuestionView";
 import Distribution from "@/components/Distribution";
 import SignInGate from "@/components/SignInGate";
-import { useVillageState } from "@/lib/village";
+import { useVillageState, type LogEntry } from "@/lib/village";
+import dynamic from "next/dynamic";
+import { fxFromLog, type Fx } from "@/components/BattleStage";
+import { useRef } from "react";
+
+const BattleStage = dynamic(() => import("@/components/BattleStage"), { ssr: false, loading: () => <div className="battle-loading">戰場載入中…</div> });
 
 type Cls = { id: string; name: string; code: string };
 type Settings = { max_members: number; team_count: number; team_size: number; team_mode: "free" | "random"; lobby: boolean; team_min?: number };
@@ -407,8 +412,9 @@ function Console({ cls, onBack }: { cls: Cls; onBack: () => void }) {
   // ② 攻防戰
   if (mode === "siege") {
     return (
-      <main className="wrap" style={{ maxWidth: project ? 1400 : 1080 }}>
+      <main className="wrap" style={{ maxWidth: project ? 1800 : 1080 }}>
         {header}
+        <BattleBoard classId={cls.id} project={project} />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16, alignItems: "start" }}>
           <SiegeCard classId={cls.id} />
           <div className="card">
@@ -660,6 +666,102 @@ function SessionSettings({ classId, cfg, members, lobby, onSaved }: { classId: s
       </div>
       {msg && <p className="notice" style={{ marginTop: 10 }}>{msg}</p>}
       {err && <p className="err">{err}</p>}
+    </div>
+  );
+}
+
+// 攻防戰大螢幕：即時把攻擊、修復、升級變成動畫
+function BattleBoard({ classId, project }: { classId: string; project: boolean }) {
+  const { state } = useVillageState(classId, 2000);
+  const [fx, setFx] = useState<Fx[]>([]);
+  const [feed, setFeed] = useState<LogEntry[]>([]);
+  const seen = useRef<number | null>(null);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const play = (items: Fx[]) => {
+    setFx((x) => [...x, ...items]);
+    const longest = Math.max(0, ...items.map((f) => f.t0)) + 3.4;
+    window.setTimeout(() => setFx((x) => x.filter((f) => !items.includes(f))), longest * 1000);
+  };
+
+  useEffect(() => {
+    if (!state) return;
+    const log = [...state.log].sort((a, b) => a.id - b.id);
+    setFeed([...state.log].sort((a, b) => b.id - a.id).slice(0, 8));
+    const maxId = log.length ? log[log.length - 1].id : 0;
+    if (seen.current === null) { seen.current = maxId; return; } // 剛打開：舊的戰報不重播
+    const fresh = log.filter((l) => l.id > seen.current!);
+    seen.current = Math.max(seen.current, maxId);
+    const items = fresh.map((l, i) => fxFromLog(l, i * 0.8)).filter(Boolean) as Fx[];
+    if (items.length) play(items);
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!state) return null;
+  const active = state.villages.filter((v) => v.members > 0);
+  const ranking = [...active].sort((a, b) => b.points - a.points);
+  const left = state.siege_until ? Math.max(0, new Date(state.siege_until).getTime() - now) : 0;
+
+  // 示範：還沒有學生在打的時候，讓老師先看效果（只在這個畫面播放，不會改到資料）
+  const demo = () => {
+    const teams = active.length >= 2 ? active.map((v) => v.team) : [1, 2, 3, 4];
+    const pick = () => teams[Math.floor(Math.random() * teams.length)];
+    const items: Fx[] = [];
+    for (let i = 0; i < 4; i++) {
+      const a = pick();
+      let b = pick();
+      while (b === a && teams.length > 1) b = pick();
+      const dmg = 8 + Math.floor(Math.random() * 18);
+      items.push({ key: `demo${Date.now()}${i}`, kind: "attack", from: a, to: b, amount: i === 2 ? 0 : dmg, label: i === 2 ? "答錯，沒打中" : `−${dmg}`, t0: i * 0.9 });
+    }
+    const r = pick();
+    items.push({ key: `demo${Date.now()}r`, kind: "repair", from: r, to: r, amount: 12, label: "+12", t0: 3.8 });
+    play(items);
+  };
+
+  const line = (l: LogEntry) => {
+    const who = l.who || "同學";
+    if (l.kind === "attack") return l.amount > 0 ? <>⚔️ <b>{who}</b>（{TEAM_NAMES[l.from]}）打中 <b>{TEAM_NAMES[l.to]}</b> <span className="bad">−{l.amount}</span></> : <>💨 <b>{who}</b>（{TEAM_NAMES[l.from]}）攻擊 {TEAM_NAMES[l.to]} 答錯了</>;
+    if (l.kind === "repair") return l.amount > 0 ? <>🔧 <b>{who}</b> 修復 <b>{TEAM_NAMES[l.to]}</b> <span className="good">+{l.amount}</span></> : <>🔧 <b>{who}</b> 修復 {TEAM_NAMES[l.to]} 答錯了</>;
+    return <>🏗 <b>{who}</b> 為{TEAM_NAMES[l.to]}蓋了 {l.note}</>;
+  };
+
+  return (
+    <div className={`battle${project ? " big" : ""}`}>
+      <BattleStage villages={state.villages} fx={fx} />
+      <div className="battle-top">
+        {left > 0 ? (
+          <div className="siege">⚔️ 攻城戰進行中：剩 {Math.floor(left / 60000)} 分 {String(Math.floor((left % 60000) / 1000)).padStart(2, "0")} 秒・傷害 ×2</div>
+        ) : (
+          <div className="battle-title">戰況大螢幕<small>學生攻擊、修復時會即時出現動畫</small></div>
+        )}
+        <button className="btn small ghost" onClick={demo}>播放示範動畫</button>
+      </div>
+      <aside className="battle-side">
+        <h3>本季排行</h3>
+        <ol>
+          {ranking.map((v) => {
+            const pct = Math.round((v.hp / v.max_hp) * 100);
+            return (
+              <li key={v.team} style={{ ["--tc" as string]: TEAM_COLORS[v.team] } as React.CSSProperties}>
+                <span className="nm">{TEAM_NAMES[v.team]}</span>
+                <span className="pts">{v.points} 分</span>
+                <span className="hp"><i style={{ width: `${pct}%`, background: pct <= 25 ? "#c2412d" : pct <= 60 ? "#e2a93c" : "#2f8f5b" }} /></span>
+                <small>{v.hp}/{v.max_hp}</small>
+              </li>
+            );
+          })}
+          {ranking.length === 0 && <li className="mute">學生選好隊伍後就會出現</li>}
+        </ol>
+        <h3>戰報</h3>
+        <ul className="feed">
+          {feed.map((l) => <li key={l.id}>{line(l)}</li>)}
+          {feed.length === 0 && <li className="mute">還沒有戰報</li>}
+        </ul>
+      </aside>
     </div>
   );
 }

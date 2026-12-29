@@ -303,3 +303,39 @@ body.projecting .wrap { padding-top: 18px; }
 .radio input { width: 18px; height: 18px; accent-color: var(--coral); }
 .teams button.team:disabled { cursor: not-allowed; opacity: .6; } .teams button.team.mine:disabled { opacity: 1; }
 .role-tag { font-size: 13px; font-weight: 700; color: #fff; background: var(--coral); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+
+/* 攻防戰大螢幕 */
+.battle { position: relative; height: 520px; border-radius: 22px; overflow: hidden; background: linear-gradient(#bfe4ec, #8fd0dc); margin-bottom: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.battle.big { height: calc(100vh - 120px); min-height: 520px; }
+.battle > div:first-child { position: absolute !important; inset: 0; }
+.battle-loading { display: grid; place-items: center; height: 100%; color: var(--mute); }
+.battle-top { position: absolute; top: 14px; left: 14px; right: 300px; display: flex; gap: 10px; align-items: center; z-index: 70; flex-wrap: wrap; }
+.battle-top .siege { margin: 0; font-size: 20px; }
+.battle.big .battle-top .siege { font-size: 28px; }
+.battle-title { background: rgba(255,250,240,.9); border-radius: 14px; padding: 8px 14px; font: 22px/1.2 var(--head); }
+.battle-title small { display: block; font: 13px/1.3 var(--body, inherit); color: var(--mute); }
+.battle-side { position: absolute; top: 14px; right: 14px; bottom: 14px; width: 270px; z-index: 70; background: rgba(255,250,240,.92); border-radius: 18px; padding: 14px 16px; overflow: auto; }
+.battle.big .battle-side { width: 340px; font-size: 18px; }
+.battle-side h3 { font-size: 18px; margin: 0 0 8px; }
+.battle-side ol { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: r; }
+.battle-side ol li { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: center; border-left: 6px solid var(--tc); padding-left: 8px; counter-increment: r; }
+.battle-side ol li::before { content: counter(r); font: 20px/1 var(--head); color: var(--coral); grid-row: span 2; }
+.battle-side .nm { font-weight: 700; }
+.battle-side .pts { font-weight: 700; color: var(--ink); }
+.battle-side .hp { grid-column: 2; height: 9px; background: #e6eef0; border-radius: 99px; overflow: hidden; }
+.battle-side .hp i { display: block; height: 100%; border-radius: 99px; transition: width .8s ease; }
+.battle-side ol li small { color: var(--mute); }
+.battle-side .feed { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
+.battle.big .battle-side .feed { font-size: 16px; }
+.battle-side .feed li { background: #fff; border-radius: 10px; padding: 6px 8px; animation: feedIn .5s ease; }
+.battle-side .feed .bad { color: var(--bad); font-weight: 700; }
+.battle-side .feed .good { color: var(--good); font-weight: 700; }
+@keyframes feedIn { from { opacity: 0; transform: translateX(12px); } }
+.fx-num { font: 800 34px/1 var(--head); white-space: nowrap; animation: fxUp 2.2s ease-out forwards; text-shadow: 0 2px 0 #fff, 0 0 12px rgba(255,255,255,.9); }
+.battle.big .fx-num { font-size: 52px; }
+.fx-num.attack { color: #d23b1f; }
+.fx-num.attack.miss { color: #5f7480; font-size: 24px; }
+.fx-num.repair { color: #1f9a52; }
+.fx-num.upgrade { color: #b07d10; font-size: 22px; }
+@keyframes fxUp { 0% { opacity: 0; transform: translateY(10px) scale(.6); } 15% { opacity: 1; transform: translateY(0) scale(1.15); } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-40px); } }
+@media (max-width: 760px) { .battle-side { position: static; width: auto; margin: 0; border-radius: 0; } .battle { height: auto; } .battle > div:first-child { position: relative !important; height: 360px; } .battle-top { right: 14px; } }

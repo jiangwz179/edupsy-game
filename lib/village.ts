@@ -61,7 +61,7 @@ export function useMyClass(userId?: string) {
   return { cls, loaded };
 }
 
-export function useVillageState(classId: string | null) {
+export function useVillageState(classId: string | null, every = 5000) {
   const [state, setState] = useState<VillageState | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(async () => {
@@ -75,13 +75,13 @@ export function useVillageState(classId: string | null) {
   }, [classId]);
   useEffect(() => {
     load();
-    const t = window.setInterval(load, 5000);
+    const t = window.setInterval(load, every);
     const vis = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", vis);
     return () => {
       window.clearInterval(t);
       document.removeEventListener("visibilitychange", vis);
     };
-  }, [load]);
+  }, [load, every]);
   return { state, error, reload: load };
 }
