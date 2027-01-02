@@ -393,3 +393,14 @@ body.projecting .wrap { padding-top: 18px; }
 .pd-who span { font: 22px/1 var(--head); color: #ffe08a; }
 .confetti i { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation: fall 3.2s linear infinite; }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+/* 建築記憶度與多元智能職業 */
+.fresh { font-size: 13px; border-radius: 10px; padding: 4px 8px; margin-top: 6px; }
+.fresh.fok { background: #e3f4e8; color: #1f6b3e; }
+.fresh.fhalf { background: #fdf0cf; color: #7a5a06; }
+.fresh.foff { background: #fbe0da; color: #a2321c; font-weight: 700; }
+.jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.job { display: grid; gap: 3px; text-align: left; border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: 10px 12px; cursor: pointer; font: inherit; }
+.job small { color: var(--mute); font-size: 13px; }
+.job.on { border-color: var(--coral); background: #fff4ef; }
+.job:disabled:not(.on) { opacity: .55; cursor: not-allowed; }

@@ -85,3 +85,25 @@ export function useVillageState(classId: string | null, every = 5000) {
   }, [load, every]);
   return { state, error, reload: load };
 }
+
+// 建築記憶度（遺忘曲線）與多元智能職業
+export type Extra = {
+  fresh: Record<string, { fresh: number; factor: number; review_days: number; last_review_at: string }>;
+  job: string | null;
+  job_locked: boolean;
+  can_pick: boolean;
+  jobs: { id: string; name: string; effect: string }[];
+};
+export function useVillageExtra(classId: string | null, every = 10000) {
+  const [extra, setExtra] = useState<Extra | null>(null);
+  const load = useCallback(() => {
+    if (!supabase || !classId) return;
+    supabase.rpc("village_extra", { p_class: classId }).then(({ data, error }) => !error && setExtra(data as Extra));
+  }, [classId]);
+  useEffect(() => {
+    load();
+    const t = window.setInterval(load, every);
+    return () => window.clearInterval(t);
+  }, [load, every]);
+  return { extra, reloadExtra: load };
+}

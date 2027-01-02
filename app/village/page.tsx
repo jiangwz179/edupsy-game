@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { supabase, useSession, useProfile, refreshProfile, errText } from "@/lib/supabase";
 import { useBank } from "@/lib/bank";
 import { TEAM_NAMES, TEAM_COLORS } from "@/lib/live";
-import { TIERS, useMyClass, useVillageState, type Village } from "@/lib/village";
+import { TIERS, useMyClass, useVillageState, useVillageExtra, type Village } from "@/lib/village";
 import { theoryOf } from "@/lib/bank";
 import QuestionView from "@/components/QuestionView";
 import SignInGate from "@/components/SignInGate";
@@ -31,6 +31,7 @@ function VillagePage() {
   const profile = useProfile(session?.user.id);
   const { cls, loaded } = useMyClass(session?.user.id);
   const { state, error, reload } = useVillageState(cls?.id || null);
+  const { extra, reloadExtra } = useVillageExtra(cls?.id || null);
   const bank = useBank();
   const params = useSearchParams();
   const focus = Number(params.get("team")) || null;
@@ -96,6 +97,15 @@ function VillagePage() {
     setBattle({ ...battle, busy: false, result: data as Battle["result"] });
     refreshProfile();
     reload();
+    reloadExtra();
+  };
+
+  const pickJob = async (id: string) => {
+    setMsg("");
+    const { error: e } = await supabase!.rpc("set_job", { p_class: cls.id, p_job: id });
+    if (e) setMsg(errText(e));
+    reloadExtra();
+    reload();
   };
 
   const upgrade = async (tier: number) => {
@@ -117,7 +127,7 @@ function VillagePage() {
         <div>
           <h1 style={{ fontSize: "clamp(28px, 4vw, 36px)" }}>村莊攻防</h1>
           <span className="mute" style={{ fontSize: 14 }}>
-            {cls.name}・{state.my_team ? `你是${TEAM_NAMES[state.my_team]}` : cls.teacher ? "老師" : "還沒選隊伍"}・今天攻擊 {state.today.attacks}/{state.today.attack_cap}・修復 {state.today.repairs}/{10 + (state.skills.find((x) => x.id === "practical")?.unlocked ? 3 : 0)}
+            {cls.name}・{state.my_team ? `你是${TEAM_NAMES[state.my_team]}` : cls.teacher ? "老師" : "還沒選隊伍"}・今天攻擊 {state.today.attacks}/{state.today.attack_cap + (extra?.job === "bodily" ? 1 : 0)}・修復 {state.today.repairs}/{10 + (state.skills.find((x) => x.id === "practical")?.unlocked ? 3 : 0)}
             {state.today.streak > 1 && `・連續答對 ${state.today.streak}`}
           </span>
         </div>
@@ -148,6 +158,16 @@ function VillagePage() {
                     <span>血量 {v.hp}/{v.max_hp}</span>
                     <span className="tiers">{TIERS.map((t, k) => <i key={k} title={`${t.name} ${v.levels[k]} 級`} style={{ background: v.levels[k] ? t.color : "#e8e0cf" }}>{v.levels[k] || ""}</i>)}</span>
                   </div>
+                  {extra?.fresh[String(v.team)] && v.levels.some((x) => x > 0) && (() => {
+                    const f = extra.fresh[String(v.team)];
+                    const pctF = Math.round(f.fresh * 100);
+                    return (
+                      <div className={`fresh f${f.factor === 1 ? "ok" : f.factor > 0 ? "half" : "off"}`} title="艾賓豪斯遺忘曲線：隊上有人答對就算複習，複習天數越多忘得越慢">
+                        🧠 建築記憶度 {pctF}%・{f.factor === 1 ? "效果全開" : f.factor > 0 ? "開始遺忘，效果減半" : "忘光了，建築效果失效"}
+                        {isMine && f.factor < 1 && "・答對一題就能複習回來"}
+                      </div>
+                    );
+                  })()}
                   <div className="row" style={{ marginTop: 6, justifyContent: "space-between" }}>
                     <small className="mute">{shielded(v) ? `🛡 保護到 ${fmtTime(v.shield_until!)}` : `今天被打中 ${v.hits_today} 次`}</small>
                     {state.my_team ? (
@@ -173,7 +193,7 @@ function VillagePage() {
                 {[...TIERS.keys()].reverse().map((k) => {
                   const lv = mine.levels[k];
                   const blocked = k > 0 && mine.levels[k - 1] <= lv;
-                  const cost = 30 * (lv + 1);
+                  const cost = extra?.job === "spatial" ? Math.round(30 * (lv + 1) * 0.9) : 30 * (lv + 1);
                   return (
                     <div key={k} className="tier" style={{ ["--tc" as string]: TIERS[k].color, marginInline: `${k * 4}%` } as React.CSSProperties}>
                       <div>
@@ -189,6 +209,27 @@ function VillagePage() {
               </div>
             </div>
           )}
+
+          {extra && state.my_team ? (
+            <div className="card" style={{ marginBottom: 16 }}>
+              <h2 className="vh">多元智能職業<small>迦納（H. Gardner）八種智能：選一個發揮優勢，每季（每週一）可以換一次</small></h2>
+              {!extra.can_pick && (
+                <p className="notice">先答對 1 題「智力理論」的考古題才能選職業。<Link href="/study?th=intel">去練智力理論</Link></p>
+              )}
+              <div className="jobs">
+                {extra.jobs.map((j) => {
+                  const on = extra.job === j.id;
+                  return (
+                    <button key={j.id} className={`job${on ? " on" : ""}`} onClick={() => pickJob(j.id)} disabled={!extra.can_pick || on || extra.job_locked} aria-pressed={on}>
+                      <b>{j.name}{on && "（本季）"}</b>
+                      <small>{j.effect}</small>
+                    </button>
+                  );
+                })}
+              </div>
+              {extra.job_locked && <p className="mute" style={{ fontSize: 13, margin: "8px 0 0" }}>這一季已經選好了，下週一換季後可以換別的職業。</p>}
+            </div>
+          ) : null}
 
           <div className="card" style={{ marginBottom: 16 }}>
             <h2 className="vh">理論技能<small>該理論的考古題答對一半就解鎖（最多只要 3 題）；攻擊或修復時裝備一個</small></h2>
