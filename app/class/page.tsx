@@ -305,8 +305,8 @@ function Arena({ cls, userId, onLeave }: { cls: MyClass; userId: string; onLeave
             <div className="my-rank">
               <span className="big">第 {me.rank} 名<small> / {boardSize} 人</small></span>
               <span>
-                {mine?.points ? <b className="gain">+{mine.points.toLocaleString()} 分</b> : <b className="mute">+0 分</b>}
-                {(mine?.streak ?? 0) >= 2 && <b className="streak">🔥 連對 {mine!.streak}</b>}
+                {me.last_points > 0 ? <b className="gain">+{me.last_points.toLocaleString()} 分</b> : <b className="mute">+0 分</b>}
+                {me.streak >= 2 && <b className="streak">🔥 連對 {me.streak}</b>}
                 {me.prev_rank > me.rank && <b className="up">▲ 上升 {me.prev_rank - me.rank} 名</b>}
               </span>
               <small className="mute">這一場總分 {me.points.toLocaleString()}・越快答對分數越高，連續答對有加成</small>

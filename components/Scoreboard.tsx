@@ -18,7 +18,8 @@ export async function fetchSessionBoard(classId: string): Promise<BoardRow[] | n
 
 function Move({ r }: { r: BoardRow }) {
   const d = r.prev_rank - r.rank;
-  if (r.last_points === 0 && d === 0) return <span className="mv same">—</span>;
+  // 之前還沒得分的人，不算「掉名次」
+  if (r.points - r.last_points === 0 && d <= 0) return <span className="mv same">—</span>;
   if (d > 0) return <span className="mv up">▲{d}</span>;
   if (d < 0) return <span className="mv down">▼{-d}</span>;
   return <span className="mv same">—</span>;
