@@ -87,6 +87,7 @@ export function useRole(userId: string | undefined): Role | null {
     if (!supabase || !userId) return setRole(null);
     if (roleCache.has(userId)) return setRole(roleCache.get(userId)!);
     supabase.rpc("my_role").then(({ data, error }) => {
+      if (error) console.warn("[教心群島] 讀不到老師／學生身分：", error.code, error.message);
       const r: Role = error ? "unknown" : data === "teacher" ? "teacher" : "student";
       roleCache.set(userId, r);
       setRole(r);
